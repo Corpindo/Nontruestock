@@ -7,8 +7,8 @@ from collections import defaultdict
 from datetime import datetime, timedelta
 from flask import Flask, request, redirect, url_for, session, send_file, render_template_string, flash
 from werkzeug.utils import secure_filename
-import psycopg2
-from psycopg2.extras import RealDictCursor
+import psycopg
+from psycopg.rows import dict_row
 
 app = Flask(__name__)
 app.secret_key = os.environ.get('NONTRUE_SECRET_KEY', 'nts_corpindoshop_secret_key_2026_x9k4m2p7q8')
@@ -73,7 +73,7 @@ def get_client_ip():
     return request.remote_addr or 'unknown'
 
 def get_db():
-    return psycopg2.connect(DATABASE_URL, cursor_factory=RealDictCursor)
+    return psycopg.connect(DATABASE_URL, row_factory=dict_row)
 
 def generate_psn_code(cur):
     while True:
@@ -869,7 +869,7 @@ def refund_page():
             (user_id, username, invoice, amount, payment_number, qris_file, qris_data, qris_mime, reason, status, created_at)
             VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, 'PENDING', %s)''',
             (session['user_id'], session['username'], invoice, order_row['final_total'],
-             payment_number, saved_qris, psycopg2.Binary(qris_bytes) if qris_bytes else None,
+             payment_number, saved_qris, bytes(qris_bytes) if qris_bytes else None,
              qris_mime, reason, datetime.now().strftime('%Y-%m-%d %H:%M:%S')))
         conn.commit()
         cur.close()
@@ -1132,7 +1132,7 @@ def register():
             conn.commit()
             flash("Pendaftaran berhasil! Silakan masuk menggunakan akunmu.")
             return redirect(url_for('login'))
-        except psycopg2.IntegrityError:
+        except psycopg.IntegrityError:
             conn.rollback()
             flash("Username sudah dipakai, silakan pilih username lain.")
         finally:
@@ -1340,7 +1340,7 @@ def order_detail(invoice):
             proof_mime = file.mimetype or 'image/png'
             cur.execute(
                 "UPDATE orders SET proof_file = %s, proof_data = %s, proof_mime = %s, status = 'VERIFYING' WHERE invoice = %s",
-                (filename, psycopg2.Binary(proof_bytes), proof_mime, invoice)
+                (filename, bytes(proof_bytes), proof_mime, invoice)
             )
             conn.commit()
             cur.close()
