@@ -538,6 +538,20 @@ BASE_HTML = '''
             body { background: white; color: black; }
             .card { box-shadow: none; border: 1px solid #ccc; background: white; color: black; }
         }
+        @media (max-width: 640px) {
+  .badge, .pill, .tag, .status-pill, .chip, [class*="badge"], [class*="pill"], [class*="tag"], [class*="chip"] {
+    white-space: normal !important;
+    max-width: 100% !important;
+    width: auto !important;
+    min-width: 0 !important;
+    box-sizing: border-box !important;
+    height: auto !important;
+    line-height: 1.35 !important;
+    text-align: center;
+    overflow-wrap: break-word;
+    word-break: break-word;
+  }
+}
     </style>
 </head>
 <body>
