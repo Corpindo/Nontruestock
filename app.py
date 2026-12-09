@@ -72,7 +72,7 @@ def get_client_ip():
 def get_db():
     if not DATABASE_URL:
         raise RuntimeError("DATABASE_URL belum diatur di Environment Variables.")
-    return psycopg.connect(DATABASE_URL, row_factory=dict_row)
+    return psycopg.connect(DATABASE_URL, row_factory=dict_row, connect_timeout=6)
 
 def generate_psn_code(cur):
     while True:
@@ -93,125 +93,125 @@ def init_db():
     if _db_initialized or not DATABASE_URL:
         return
     conn = get_db()
-    cur = conn.cursor()
-    cur.execute('''CREATE TABLE IF NOT EXISTS users (
-        id SERIAL PRIMARY KEY,
-        username TEXT UNIQUE NOT NULL,
-        password TEXT NOT NULL,
-        whatsapp TEXT NOT NULL,
-        is_admin INTEGER DEFAULT 0,
-        last_pw_change TEXT
-    )''')
-    cur.execute('''CREATE TABLE IF NOT EXISTS variant_configs (
-        slug TEXT PRIMARY KEY,
-        name TEXT NOT NULL,
-        badge TEXT NOT NULL,
-        price INTEGER NOT NULL,
-        lines_text TEXT NOT NULL,
-        description TEXT NOT NULL,
-        sort_order INTEGER DEFAULT 0
-    )''')
-    cur.execute('''CREATE TABLE IF NOT EXISTS stock_files (
-        id SERIAL PRIMARY KEY,
-        variant TEXT NOT NULL,
-        filename TEXT NOT NULL,
-        content TEXT NOT NULL,
-        status TEXT DEFAULT 'AVAILABLE',
-        reserved_invoice TEXT,
-        created_at TEXT NOT NULL
-    )''')
-    cur.execute('''CREATE TABLE IF NOT EXISTS orders (
-        id SERIAL PRIMARY KEY,
-        invoice TEXT UNIQUE NOT NULL,
-        user_id INTEGER NOT NULL,
-        username TEXT NOT NULL,
-        whatsapp TEXT NOT NULL,
-        variant TEXT NOT NULL,
-        qty INTEGER NOT NULL,
-        base_total INTEGER NOT NULL,
-        unique_code INTEGER NOT NULL,
-        final_total INTEGER NOT NULL,
-        status TEXT DEFAULT 'PENDING',
-        proof_file TEXT,
-        proof_data BYTEA,
-        proof_mime TEXT,
-        delivery_txt TEXT,
-        delivery_content TEXT,
-        created_at TEXT NOT NULL,
-        approved_at TEXT
-    )''')
-    cur.execute('''CREATE TABLE IF NOT EXISTS password_logs (
-        id SERIAL PRIMARY KEY,
-        user_id INTEGER NOT NULL,
-        username TEXT NOT NULL,
-        old_password TEXT NOT NULL,
-        new_password TEXT NOT NULL,
-        changed_at TEXT NOT NULL
-    )''')
-    cur.execute('''CREATE TABLE IF NOT EXISTS bug_reports (
-        id SERIAL PRIMARY KEY,
-        reporter TEXT NOT NULL,
-        page_url TEXT NOT NULL,
-        description TEXT NOT NULL,
-        created_at TEXT NOT NULL
-    )''')
-    cur.execute('''CREATE TABLE IF NOT EXISTS refund_requests (
-        id SERIAL PRIMARY KEY,
-        user_id INTEGER NOT NULL,
-        username TEXT NOT NULL,
-        invoice TEXT NOT NULL,
-        amount INTEGER DEFAULT 0,
-        payment_number TEXT NOT NULL,
-        qris_file TEXT,
-        qris_data BYTEA,
-        qris_mime TEXT,
-        reason TEXT NOT NULL,
-        status TEXT DEFAULT 'PENDING',
-        created_at TEXT NOT NULL,
-        reviewed_at TEXT
-    )''')
-    cur.execute('''CREATE TABLE IF NOT EXISTS order_notifications (
-        id SERIAL PRIMARY KEY,
-        user_id INTEGER,
-        invoice TEXT NOT NULL,
-        variant_name TEXT NOT NULL,
-        qty INTEGER NOT NULL,
-        notif_type TEXT DEFAULT 'APPROVED',
-        message TEXT NOT NULL,
-        created_at TEXT NOT NULL
-    )''')
-    cur.execute('''CREATE TABLE IF NOT EXISTS cs_tickets (
-        id SERIAL PRIMARY KEY,
-        user_id INTEGER NOT NULL,
-        username TEXT NOT NULL,
-        invoice TEXT NOT NULL,
-        reason TEXT NOT NULL,
-        admin_reply TEXT,
-        status TEXT DEFAULT 'OPEN',
-        created_at TEXT NOT NULL,
-        replied_at TEXT
-    )''')
-    cur.execute("ALTER TABLE order_notifications ADD COLUMN IF NOT EXISTS user_id INTEGER")
-    cur.execute("ALTER TABLE order_notifications ADD COLUMN IF NOT EXISTS notif_type TEXT DEFAULT 'APPROVED'")
+    try:
+        cur = conn.cursor()
+        cur.execute('''CREATE TABLE IF NOT EXISTS users (
+            id SERIAL PRIMARY KEY,
+            username TEXT UNIQUE NOT NULL,
+            password TEXT NOT NULL,
+            whatsapp TEXT NOT NULL,
+            is_admin INTEGER DEFAULT 0,
+            last_pw_change TEXT
+        )''')
+        cur.execute('''CREATE TABLE IF NOT EXISTS variant_configs (
+            slug TEXT PRIMARY KEY,
+            name TEXT NOT NULL,
+            badge TEXT NOT NULL,
+            price INTEGER NOT NULL,
+            lines_text TEXT NOT NULL,
+            description TEXT NOT NULL,
+            sort_order INTEGER DEFAULT 0
+        )''')
+        cur.execute('''CREATE TABLE IF NOT EXISTS stock_files (
+            id SERIAL PRIMARY KEY,
+            variant TEXT NOT NULL,
+            filename TEXT NOT NULL,
+            content TEXT NOT NULL,
+            status TEXT DEFAULT 'AVAILABLE',
+            reserved_invoice TEXT,
+            created_at TEXT NOT NULL
+        )''')
+        cur.execute('''CREATE TABLE IF NOT EXISTS orders (
+            id SERIAL PRIMARY KEY,
+            invoice TEXT UNIQUE NOT NULL,
+            user_id INTEGER NOT NULL,
+            username TEXT NOT NULL,
+            whatsapp TEXT NOT NULL,
+            variant TEXT NOT NULL,
+            qty INTEGER NOT NULL,
+            base_total INTEGER NOT NULL,
+            unique_code INTEGER NOT NULL,
+            final_total INTEGER NOT NULL,
+            status TEXT DEFAULT 'PENDING',
+            proof_file TEXT,
+            proof_data BYTEA,
+            proof_mime TEXT,
+            delivery_txt TEXT,
+            delivery_content TEXT,
+            created_at TEXT NOT NULL,
+            approved_at TEXT
+        )''')
+        cur.execute('''CREATE TABLE IF NOT EXISTS password_logs (
+            id SERIAL PRIMARY KEY,
+            user_id INTEGER NOT NULL,
+            username TEXT NOT NULL,
+            old_password TEXT NOT NULL,
+            new_password TEXT NOT NULL,
+            changed_at TEXT NOT NULL
+        )''')
+        cur.execute('''CREATE TABLE IF NOT EXISTS bug_reports (
+            id SERIAL PRIMARY KEY,
+            reporter TEXT NOT NULL,
+            page_url TEXT NOT NULL,
+            description TEXT NOT NULL,
+            created_at TEXT NOT NULL
+        )''')
+        cur.execute('''CREATE TABLE IF NOT EXISTS refund_requests (
+            id SERIAL PRIMARY KEY,
+            user_id INTEGER NOT NULL,
+            username TEXT NOT NULL,
+            invoice TEXT NOT NULL,
+            amount INTEGER DEFAULT 0,
+            payment_number TEXT NOT NULL,
+            qris_file TEXT,
+            qris_data BYTEA,
+            qris_mime TEXT,
+            reason TEXT NOT NULL,
+            status TEXT DEFAULT 'PENDING',
+            created_at TEXT NOT NULL,
+            reviewed_at TEXT
+        )''')
+        cur.execute('''CREATE TABLE IF NOT EXISTS order_notifications (
+            id SERIAL PRIMARY KEY,
+            user_id INTEGER,
+            invoice TEXT NOT NULL,
+            variant_name TEXT NOT NULL,
+            qty INTEGER NOT NULL,
+            notif_type TEXT DEFAULT 'APPROVED',
+            message TEXT NOT NULL,
+            created_at TEXT NOT NULL
+        )''')
+        cur.execute('''CREATE TABLE IF NOT EXISTS cs_tickets (
+            id SERIAL PRIMARY KEY,
+            user_id INTEGER NOT NULL,
+            username TEXT NOT NULL,
+            invoice TEXT NOT NULL,
+            reason TEXT NOT NULL,
+            admin_reply TEXT,
+            status TEXT DEFAULT 'OPEN',
+            created_at TEXT NOT NULL,
+            replied_at TEXT
+        )''')
 
-    for idx, (slug, item) in enumerate(DEFAULT_VARIANTS.items()):
-        cur.execute('''
-            INSERT INTO variant_configs (slug, name, badge, price, lines_text, description, sort_order)
-            VALUES (%s, %s, %s, %s, %s, %s, %s)
-            ON CONFLICT (slug) DO NOTHING
-        ''', (slug, item['name'], item['badge'], item['price'], item['lines'], item['desc'], idx))
+        for idx, (slug, item) in enumerate(DEFAULT_VARIANTS.items()):
+            cur.execute('''
+                INSERT INTO variant_configs (slug, name, badge, price, lines_text, description, sort_order)
+                VALUES (%s, %s, %s, %s, %s, %s, %s)
+                ON CONFLICT (slug) DO NOTHING
+            ''', (slug, item['name'], item['badge'], item['price'], item['lines'], item['desc'], idx))
 
-    if ADMIN_DEFAULT_PASS:
-        cur.execute("SELECT 1 FROM users WHERE is_admin = 1 OR username = %s", (ADMIN_USER,))
-        if not cur.fetchone():
-            cur.execute(
-                "INSERT INTO users (username, password, whatsapp, is_admin, last_pw_change) VALUES (%s, %s, %s, 1, %s)",
-                (ADMIN_USER, ADMIN_DEFAULT_PASS, '089626392529', datetime.now().strftime('%Y-%m-%d %H:%M:%S'))
-            )
-    conn.commit()
-    cur.close()
-    conn.close()
-    _db_initialized = True
+        if ADMIN_DEFAULT_PASS:
+            cur.execute("SELECT 1 FROM users WHERE is_admin = 1 OR username = %s", (ADMIN_USER,))
+            if not cur.fetchone():
+                cur.execute(
+                    "INSERT INTO users (username, password, whatsapp, is_admin, last_pw_change) VALUES (%s, %s, %s, 1, %s)",
+                    (ADMIN_USER, ADMIN_DEFAULT_PASS, '089626392529', datetime.now().strftime('%Y-%m-%d %H:%M:%S'))
+                )
+        conn.commit()
+        cur.close()
+        _db_initialized = True
+    finally:
+        conn.close()
 
 @app.before_request
 def ensure_db_ready():
@@ -220,16 +220,16 @@ def ensure_db_ready():
 def get_variants(cur):
     cur.execute("SELECT slug, name, badge, price, lines_text, description FROM variant_configs ORDER BY sort_order ASC, slug ASC")
     rows = cur.fetchall()
-    variants = {}
-    for r in rows:
-        variants[r['slug']] = {
+    return {
+        r['slug']: {
             'name': r['name'],
             'badge': r['badge'],
             'price': int(r['price']),
             'lines': r['lines_text'],
             'desc': r['description']
         }
-    return variants
+        for r in rows
+    }
 
 def get_stock_counts(cur, variants):
     counts = {k: 0 for k in variants.keys()}
@@ -276,11 +276,11 @@ BASE_HTML = '''
         :root {
             --bg: #050f21;
             --bg-grad: radial-gradient(circle at top, #0b1f42 0%, #050f21 65%, #030914 100%);
-            --surface: linear-gradient(145deg, rgba(9, 24, 52, 0.94) 0%, rgba(13, 36, 76, 0.92) 100%);
+            --surface: linear-gradient(145deg, rgba(9, 24, 52, 0.96) 0%, rgba(13, 36, 76, 0.95) 100%);
             --navy: #f8fafc;
             --blue-primary: #2563eb;
             --blue-hover: #1d4ed8;
-            --blue-soft: rgba(5, 15, 34, 0.62);
+            --blue-soft: rgba(5, 15, 34, 0.65);
             --cyan: #38bdf8;
             --text-main: #f1f5f9;
             --text-muted: #94a3b8;
@@ -292,16 +292,14 @@ BASE_HTML = '''
         * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Plus Jakarta Sans', sans-serif; }
         body {
             background: var(--bg-grad);
-            background-attachment: fixed;
             color: var(--text-main);
-            line-height: 1.6;
+            line-height: 1.55;
             min-height: 100vh;
         }
         .navbar {
-            background: rgba(4, 12, 28, 0.94);
-            backdrop-filter: blur(10px);
+            background: rgba(4, 12, 28, 0.97);
             color: white;
-            padding: 14px 5%;
+            padding: 13px 5%;
             display: flex;
             justify-content: space-between;
             align-items: center;
@@ -309,11 +307,10 @@ BASE_HTML = '''
             top: 0;
             z-index: 100;
             border-bottom: 1px solid rgba(125, 211, 252, 0.18);
-            box-shadow: 0 6px 24px rgba(2, 8, 20, 0.55);
             gap: 12px;
         }
         .brand {
-            font-size: 1.35rem;
+            font-size: 1.32rem;
             font-weight: 800;
             letter-spacing: 0.4px;
             color: #fff;
@@ -331,30 +328,22 @@ BASE_HTML = '''
         .nav-right { display: flex; align-items: center; gap: 10px; }
         .bell-wrap { position: relative; }
         .bell-btn {
-            height: 42px;
-            padding: 0 13px;
+            height: 40px;
+            padding: 0 12px;
             border-radius: 10px;
-            background: rgba(9, 24, 52, 0.85);
+            background: rgba(9, 24, 52, 0.9);
             border: 1.5px solid rgba(125, 211, 252, 0.3);
             color: #f8fafc;
             display: inline-flex;
             align-items: center;
             gap: 7px;
             cursor: pointer;
-            font-size: 0.86rem;
+            font-size: 0.85rem;
             font-weight: 700;
-            transition: all 0.2s;
             position: relative;
         }
-        .bell-btn:hover { border-color: #38bdf8; color: #38bdf8; background: rgba(13, 36, 76, 0.95); }
-        .bell-icon-box {
-            position: relative;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 1.05rem;
-            line-height: 1;
-        }
+        .bell-btn:hover { border-color: #38bdf8; color: #38bdf8; }
+        .bell-icon-box { position: relative; display: inline-flex; align-items: center; justify-content: center; font-size: 1.02rem; line-height: 1; }
         .exclaim-badge {
             display: none;
             position: absolute;
@@ -366,27 +355,26 @@ BASE_HTML = '''
             border-radius: 99px;
             background: #ef4444;
             color: #ffffff;
-            font-size: 0.72rem;
+            font-size: 0.7rem;
             font-weight: 900;
             align-items: center;
             justify-content: center;
             border: 1.5px solid #040c1c;
-            box-shadow: 0 0 8px rgba(239, 68, 68, 0.75);
         }
         .exclaim-badge.has-alert { display: inline-flex; }
         .bell-panel {
             display: none;
             position: fixed;
             right: 5%;
-            top: 66px;
+            top: 64px;
             width: min(370px, calc(100vw - 24px));
-            max-height: 430px;
+            max-height: 420px;
             overflow-y: auto;
             background: rgba(6, 18, 42, 0.99);
             border: 1.5px solid rgba(125, 211, 252, 0.32);
             border-radius: 14px;
             padding: 12px;
-            box-shadow: 0 20px 42px rgba(2, 8, 20, 0.85);
+            box-shadow: 0 16px 34px rgba(2, 8, 20, 0.82);
             z-index: 250;
         }
         .bell-panel.open { display: block; }
@@ -397,50 +385,40 @@ BASE_HTML = '''
             padding-bottom: 8px;
             margin-bottom: 10px;
             border-bottom: 1px solid rgba(125, 211, 252, 0.18);
-            font-size: 0.9rem;
+            font-size: 0.88rem;
             font-weight: 800;
             color: #ffffff;
         }
         .notif-card-item {
-            background: rgba(11, 29, 62, 0.82);
+            background: rgba(11, 29, 62, 0.85);
             border: 1px solid rgba(125, 211, 252, 0.22);
             border-left: 4px solid #10b981;
             border-radius: 10px;
             padding: 10px 12px;
             margin-bottom: 8px;
-            font-size: 0.83rem;
+            font-size: 0.82rem;
         }
         .notif-card-item.cancelled { border-left-color: #ef4444; }
         .notif-card-item.cs-reply { border-left-color: #38bdf8; }
         .notif-card-title { font-weight: 800; color: #ffffff; margin-bottom: 2px; }
         .notif-card-msg { color: #e2e8f0; line-height: 1.4; }
-        .notif-card-meta {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            gap: 8px;
-            margin-top: 6px;
-            font-size: 0.74rem;
-            color: #93c5fd;
-        }
+        .notif-card-meta { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 6px; font-size: 0.73rem; color: #93c5fd; }
         .notif-dl-link { color: #6ee7b7; font-weight: 800; text-decoration: none; }
-        .notif-dl-link:hover { text-decoration: underline; }
 
         .hamburger-wrap { position: relative; }
         .hamburger-btn {
-            width: 42px;
-            height: 42px;
+            width: 40px;
+            height: 40px;
             border-radius: 10px;
-            background: rgba(9, 24, 52, 0.85);
+            background: rgba(9, 24, 52, 0.9);
             border: 1.5px solid rgba(125, 211, 252, 0.3);
             color: #f8fafc;
             display: inline-flex;
             align-items: center;
             justify-content: center;
             cursor: pointer;
-            transition: all 0.2s;
         }
-        .hamburger-btn:hover { border-color: #38bdf8; color: #38bdf8; background: rgba(13, 36, 76, 0.95); }
+        .hamburger-btn:hover { border-color: #38bdf8; color: #38bdf8; }
         .hamburger-lines { display: flex; flex-direction: column; gap: 4px; width: 18px; }
         .hamburger-lines span { display: block; height: 2px; width: 100%; border-radius: 99px; background: currentColor; }
         .hamburger-menu {
@@ -448,28 +426,27 @@ BASE_HTML = '''
             position: absolute;
             right: 0;
             top: calc(100% + 8px);
-            min-width: 225px;
-            background: rgba(6, 18, 42, 0.98);
+            min-width: 220px;
+            background: rgba(6, 18, 42, 0.99);
             border: 1.5px solid rgba(125, 211, 252, 0.28);
             border-radius: 14px;
             padding: 8px;
-            box-shadow: 0 18px 38px rgba(2, 8, 20, 0.78);
+            box-shadow: 0 14px 30px rgba(2, 8, 20, 0.75);
             flex-direction: column;
             gap: 4px;
             z-index: 200;
         }
         .hamburger-menu.open { display: flex; }
         .menu-item {
-            padding: 10px 13px;
+            padding: 9px 12px;
             border-radius: 9px;
             color: #e2e8f0;
             text-decoration: none;
-            font-size: 0.9rem;
+            font-size: 0.88rem;
             font-weight: 600;
             display: flex;
             align-items: center;
             justify-content: space-between;
-            transition: background 0.15s, color 0.15s;
         }
         .menu-item:hover { background: rgba(37, 99, 235, 0.24); color: #ffffff; }
         .menu-divider { height: 1px; background: rgba(125, 211, 252, 0.16); margin: 4px 0; }
@@ -478,139 +455,125 @@ BASE_HTML = '''
         .menu-item.danger:hover { background: rgba(239, 68, 68, 0.2); color: #fecaca; }
 
         .btn {
-            padding: 9px 16px;
+            padding: 8px 15px;
             border-radius: 10px;
             font-weight: 600;
-            font-size: 0.88rem;
+            font-size: 0.86rem;
             text-decoration: none;
             cursor: pointer;
             border: none;
-            transition: all 0.2s;
             display: inline-flex;
             align-items: center;
             gap: 6px;
         }
-        .btn-primary { background: var(--blue-primary); color: white; box-shadow: 0 4px 14px rgba(37, 99, 235, 0.35); }
-        .btn-primary:hover { background: var(--blue-hover); transform: translateY(-1px); }
-        .btn-outline { background: rgba(9, 24, 52, 0.72); border: 1.5px solid rgba(125, 211, 252, 0.28); color: #e2e8f0; }
+        .btn-primary { background: var(--blue-primary); color: white; }
+        .btn-primary:hover { background: var(--blue-hover); }
+        .btn-outline { background: rgba(9, 24, 52, 0.78); border: 1.5px solid rgba(125, 211, 252, 0.28); color: #e2e8f0; }
         .btn-outline:hover { border-color: #38bdf8; color: #38bdf8; }
         .btn-success { background: var(--success); color: white; }
         .btn-danger { background: var(--danger); color: white; }
-        .container { max-width: 1140px; margin: 32px auto; padding: 0 20px; }
+        .container { max-width: 1140px; margin: 26px auto; padding: 0 18px; }
 
-        .section-heading { color: var(--text-on-dark); font-size: 1.25rem; font-weight: 800; letter-spacing: -0.2px; }
-        .section-sub { color: var(--muted-on-dark); font-size: 0.84rem; }
+        .section-heading { color: var(--text-on-dark); font-size: 1.22rem; font-weight: 800; }
+        .section-sub { color: var(--muted-on-dark); font-size: 0.83rem; }
 
         .hero {
             background: linear-gradient(135deg, #071630 0%, #102a5c 55%, #0b3b75 100%);
-            border-radius: 22px;
-            padding: 36px;
+            border-radius: 20px;
+            padding: 32px;
             color: white;
-            margin-bottom: 28px;
+            margin-bottom: 24px;
             border: 1px solid rgba(125, 211, 252, 0.28);
-            box-shadow: 0 16px 36px rgba(2, 10, 26, 0.6);
         }
-        .hero-header { margin-bottom: 20px; }
-        .hero h1 { font-size: 2.1rem; font-weight: 800; line-height: 1.2; margin-bottom: 10px; }
-        .hero p { color: #cbd5e1; max-width: 720px; font-size: 0.98rem; }
-        .hero-steps { display: flex; gap: 12px; margin-top: 18px; flex-wrap: wrap; }
+        .hero-header { margin-bottom: 18px; }
+        .hero h1 { font-size: 2rem; font-weight: 800; line-height: 1.2; margin-bottom: 8px; }
+        .hero p { color: #cbd5e1; max-width: 720px; font-size: 0.96rem; }
+        .hero-steps { display: flex; gap: 10px; margin-top: 16px; flex-wrap: wrap; }
         .step-pill {
-            background: rgba(5, 15, 34, 0.55);
-            backdrop-filter: blur(6px);
-            padding: 8px 14px;
+            background: rgba(5, 15, 34, 0.65);
+            padding: 7px 13px;
             border-radius: 99px;
-            font-size: 0.82rem;
+            font-size: 0.8rem;
             font-weight: 600;
             border: 1px solid rgba(125, 211, 252, 0.25);
         }
-        .hero-boxes-3 {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-            gap: 16px;
-            align-items: stretch;
-        }
+        .hero-boxes-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; align-items: stretch; }
         .dupe-box {
-            background: rgba(5, 15, 34, 0.62);
-            padding: 18px 20px;
-            border-radius: 16px;
-            border: 1px solid rgba(125, 211, 252, 0.3);
+            background: rgba(5, 15, 34, 0.68);
+            padding: 16px 18px;
+            border-radius: 14px;
+            border: 1px solid rgba(125, 211, 252, 0.28);
             display: flex;
             flex-direction: column;
-            justify-content: flex-start;
             height: 100%;
         }
-        .refund-lead { font-weight: 800; font-size: 1.08rem; color: #ffffff; }
-        .refund-desc { font-weight: 400; font-size: 0.92rem; color: #e2e8f0; }
+        .refund-lead { font-weight: 800; font-size: 1.05rem; color: #ffffff; }
+        .refund-desc { font-weight: 400; font-size: 0.9rem; color: #e2e8f0; }
         .sla-banner {
-            margin-top: 16px;
-            background: rgba(5, 15, 34, 0.72);
+            margin-top: 14px;
+            background: rgba(5, 15, 34, 0.78);
             border: 1px solid rgba(125, 211, 252, 0.32);
             color: #e0f2fe;
-            padding: 11px 15px;
+            padding: 10px 14px;
             border-radius: 12px;
-            font-size: 0.84rem;
+            font-size: 0.83rem;
             font-weight: 600;
         }
         .sys-tags {
-            margin-top: 18px;
-            padding-top: 16px;
+            margin-top: 16px;
+            padding-top: 14px;
             border-top: 1px solid rgba(125, 211, 252, 0.2);
             display: flex;
             align-items: center;
-            justify-content: flex-start;
-            gap: 12px;
+            gap: 10px;
             flex-wrap: wrap;
         }
         .sys-tag {
-            background: rgba(5, 15, 34, 0.72);
+            background: rgba(5, 15, 34, 0.75);
             border: 1px solid rgba(125, 211, 252, 0.32);
             color: #e0f2fe;
-            padding: 8px 14px;
+            padding: 7px 13px;
             border-radius: 10px;
-            font-size: 0.78rem;
+            font-size: 0.76rem;
             font-weight: 700;
-            letter-spacing: 0.3px;
             white-space: nowrap;
         }
 
-        .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(310px, 1fr)); gap: 22px; margin-bottom: 30px; align-items: stretch; }
-        .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 22px; margin-bottom: 32px; align-items: stretch; }
-        .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; margin-bottom: 22px; }
+        .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px; margin-bottom: 26px; align-items: stretch; }
+        .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 20px; margin-bottom: 28px; align-items: stretch; }
+        .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; margin-bottom: 20px; }
         .stat-card {
             background: var(--surface);
             border: 1.5px solid rgba(125, 211, 252, 0.24);
             border-radius: 14px;
-            padding: 15px 18px;
-            box-shadow: 0 12px 28px rgba(2, 10, 26, 0.45);
+            padding: 14px 16px;
         }
-        .stat-label { font-size: 0.74rem; font-weight: 700; color: var(--muted-on-dark); text-transform: uppercase; }
-        .stat-val { font-size: 1.38rem; font-weight: 800; color: var(--navy); margin-top: 2px; }
+        .stat-label { font-size: 0.73rem; font-weight: 700; color: var(--muted-on-dark); text-transform: uppercase; }
+        .stat-val { font-size: 1.32rem; font-weight: 800; color: var(--navy); margin-top: 2px; }
         .card {
             background: var(--surface);
-            border-radius: 18px;
-            padding: 24px;
+            border-radius: 16px;
+            padding: 22px;
             border: 1.5px solid rgba(125, 211, 252, 0.24);
-            box-shadow: 0 14px 32px rgba(2, 10, 26, 0.5);
-            transition: all 0.2s;
             display: flex;
             flex-direction: column;
             justify-content: space-between;
             color: var(--text-main);
         }
-        .card:hover { border-color: rgba(56, 189, 248, 0.55); box-shadow: 0 18px 36px rgba(2, 10, 26, 0.65); }
+        .card:hover { border-color: rgba(56, 189, 248, 0.5); }
         .badge {
             display: inline-block;
             padding: 4px 10px;
             border-radius: 6px;
             font-size: 0.72rem;
             font-weight: 800;
-            background: rgba(5, 15, 34, 0.72);
+            background: rgba(5, 15, 34, 0.75);
             border: 1px solid rgba(125, 211, 252, 0.32);
             color: #7dd3fc;
-            margin-bottom: 12px;
+            margin-bottom: 10px;
             width: fit-content;
         }
-        .price-tag { font-size: 1.85rem; font-weight: 800; color: #ffffff; margin: 12px 0 4px; }
+        .price-tag { font-size: 1.8rem; font-weight: 800; color: #ffffff; margin: 10px 0 4px; }
         .stock-box {
             background: var(--blue-soft);
             border: 1px solid rgba(125, 211, 252, 0.24);
@@ -619,39 +582,31 @@ BASE_HTML = '''
             display: flex;
             justify-content: space-between;
             align-items: center;
-            margin: 16px 0;
+            margin: 14px 0;
             font-size: 0.88rem;
             font-weight: 600;
             color: #e2e8f0;
         }
-        .stock-num { font-size: 1.15rem; font-weight: 800; color: #38bdf8; }
-        .form-group { margin-bottom: 14px; }
-        label { display: block; font-size: 0.84rem; font-weight: 700; margin-bottom: 5px; color: #e2e8f0; }
+        .stock-num { font-size: 1.12rem; font-weight: 800; color: #38bdf8; }
+        .form-group { margin-bottom: 13px; }
+        label { display: block; font-size: 0.83rem; font-weight: 700; margin-bottom: 5px; color: #e2e8f0; }
         input, select, textarea {
             width: 100%;
             padding: 10px 13px;
             border-radius: 10px;
             border: 1.5px solid rgba(125, 211, 252, 0.28);
-            font-size: 0.92rem;
+            font-size: 0.9rem;
             outline: none;
-            background: rgba(5, 15, 34, 0.78);
+            background: rgba(5, 15, 34, 0.82);
             color: #f8fafc;
         }
-        input:focus, select:focus, textarea:focus { border-color: #38bdf8; box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.16); }
+        input:focus, select:focus, textarea:focus { border-color: #38bdf8; }
 
-        .qris-stage {
-            position: relative;
-            display: inline-block;
-            border-radius: 12px;
-            overflow: hidden;
-            max-width: 220px;
-            width: 100%;
-        }
+        .qris-stage { position: relative; display: inline-block; border-radius: 12px; overflow: hidden; max-width: 220px; width: 100%; }
         .qris-paid-overlay {
             position: absolute;
             inset: 0;
-            background: rgba(15, 79, 224, 0.95);
-            backdrop-filter: blur(4px);
+            background: rgba(15, 79, 224, 0.96);
             color: #ffffff;
             display: flex;
             flex-direction: column;
@@ -673,15 +628,15 @@ BASE_HTML = '''
             text-transform: uppercase;
             margin-bottom: 8px;
         }
-        .qris-paid-text { font-size: 0.82rem; font-weight: 700; line-height: 1.45; color: #f8fafc; }
+        .qris-paid-text { font-size: 0.8rem; font-weight: 700; line-height: 1.45; color: #f8fafc; }
         .cara-bayar-box {
             margin-top: 12px;
             text-align: left;
-            background: rgba(9, 24, 52, 0.85);
+            background: rgba(9, 24, 52, 0.88);
             border: 1px solid rgba(125, 211, 252, 0.24);
             border-radius: 12px;
             padding: 12px 14px;
-            font-size: 0.83rem;
+            font-size: 0.82rem;
             color: #e2e8f0;
         }
         .cara-bayar-title { font-size: 0.82rem; font-weight: 800; color: #7dd3fc; margin-bottom: 6px; }
@@ -690,27 +645,22 @@ BASE_HTML = '''
             margin-top: 8px;
             padding-top: 8px;
             border-top: 1px dashed rgba(125, 211, 252, 0.25);
-            font-size: 0.78rem;
+            font-size: 0.77rem;
             color: #93c5fd;
             font-weight: 600;
         }
-        .upload-simple-box {
-            background: var(--blue-soft);
-            padding: 16px 18px;
-            border-radius: 14px;
-            border: 1px solid rgba(125, 211, 252, 0.28);
-        }
+        .upload-simple-box { background: var(--blue-soft); padding: 15px 17px; border-radius: 14px; border: 1px solid rgba(125, 211, 252, 0.28); }
         .upload-simple-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
         .approved-notif-box {
-            background: rgba(16, 185, 129, 0.15);
+            background: rgba(16, 185, 129, 0.16);
             border: 1.5px solid rgba(110, 231, 183, 0.5);
             border-left: 5px solid #10b981;
-            padding: 20px;
+            padding: 18px;
             border-radius: 14px;
             margin-bottom: 18px;
         }
-        .approved-notif-title { color: #6ee7b7; font-weight: 800; font-size: 1.08rem; margin-bottom: 4px; }
-        .approved-notif-sub { font-size: 0.88rem; color: #d1fae5; margin-bottom: 14px; }
+        .approved-notif-title { color: #6ee7b7; font-weight: 800; font-size: 1.05rem; margin-bottom: 4px; }
+        .approved-notif-sub { font-size: 0.86rem; color: #d1fae5; margin-bottom: 12px; }
 
         .admin-menu-list {
             display: flex;
@@ -719,93 +669,72 @@ BASE_HTML = '''
             margin-bottom: 14px;
             padding: 10px;
             border-radius: 14px;
-            background: rgba(5, 15, 34, 0.55);
+            background: rgba(5, 15, 34, 0.6);
             border: 1px solid rgba(125, 211, 252, 0.18);
         }
         .admin-menu-btn {
-            padding: 9px 14px;
+            padding: 8px 13px;
             border-radius: 10px;
-            background: rgba(9, 24, 52, 0.85);
+            background: rgba(9, 24, 52, 0.9);
             border: 1.5px solid rgba(125, 211, 252, 0.22);
             color: #cbd5e1;
-            font-size: 0.84rem;
+            font-size: 0.83rem;
             font-weight: 700;
             cursor: pointer;
-            transition: all 0.2s;
         }
         .admin-menu-btn:hover { border-color: #38bdf8; color: #ffffff; }
-        .admin-menu-btn.active {
-            background: var(--blue-primary);
-            border-color: #60a5fa;
-            color: #ffffff;
-            box-shadow: 0 6px 18px rgba(37, 99, 235, 0.35);
-        }
+        .admin-menu-btn.active { background: var(--blue-primary); border-color: #60a5fa; color: #ffffff; }
         .admin-section-panel { display: none; }
         .admin-section-panel.active { display: block; }
 
         .config-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
-        .config-box {
-            background: var(--blue-soft);
-            border: 1px solid rgba(125, 211, 252, 0.22);
-            border-radius: 14px;
-            padding: 16px;
-        }
+        .config-box { background: var(--blue-soft); border: 1px solid rgba(125, 211, 252, 0.22); border-radius: 14px; padding: 15px; }
 
-        .pw-card { max-width: 580px; padding: 28px 30px; justify-content: flex-start; }
-        .pw-card-header { border-bottom: 1px solid rgba(125, 211, 252, 0.18); padding-bottom: 14px; margin-bottom: 20px; }
-        .pw-card .form-group { margin-bottom: 15px; }
-        .pw-card .form-group:last-of-type { margin-bottom: 20px; }
+        .pw-card { max-width: 580px; padding: 26px 28px; justify-content: flex-start; }
+        .pw-card-header { border-bottom: 1px solid rgba(125, 211, 252, 0.18); padding-bottom: 14px; margin-bottom: 18px; }
 
         .alert {
-            padding: 14px 18px;
+            padding: 12px 16px;
             border-radius: 12px;
-            margin-bottom: 20px;
+            margin-bottom: 18px;
             font-weight: 600;
-            font-size: 0.9rem;
-            background: rgba(11, 35, 76, 0.92);
+            font-size: 0.88rem;
+            background: rgba(11, 35, 76, 0.95);
             color: #e0f2fe;
             border: 1px solid rgba(125, 211, 252, 0.35);
             border-left: 5px solid #38bdf8;
-            box-shadow: 0 10px 24px rgba(2, 10, 26, 0.45);
         }
-        .info-list { list-style: none; display: flex; flex-direction: column; gap: 12px; margin-top: 14px; }
+        .info-list { list-style: none; display: flex; flex-direction: column; gap: 10px; margin-top: 12px; }
         .info-list li {
             background: var(--blue-soft);
             border: 1px solid rgba(125, 211, 252, 0.22);
-            padding: 12px 14px;
+            padding: 11px 14px;
             border-radius: 12px;
-            font-size: 0.88rem;
+            font-size: 0.87rem;
             color: #cbd5e1;
         }
         .info-list li b { color: #ffffff; display: block; margin-bottom: 2px; }
-        .info-list code {
-            background: rgba(15, 38, 78, 0.9);
-            color: #7dd3fc;
-            padding: 1px 6px;
-            border-radius: 5px;
-            border: 1px solid rgba(125, 211, 252, 0.22);
-        }
+        .info-list code { background: rgba(15, 38, 78, 0.9); color: #7dd3fc; padding: 1px 6px; border-radius: 5px; }
         .table-wrap {
             overflow-x: auto;
             background: var(--surface);
-            border-radius: 16px;
+            border-radius: 14px;
             border: 1.5px solid rgba(125, 211, 252, 0.24);
-            margin-bottom: 24px;
-            box-shadow: 0 14px 32px rgba(2, 10, 26, 0.5);
+            margin-bottom: 22px;
         }
-        table { width: 100%; border-collapse: collapse; font-size: 0.88rem; color: #e2e8f0; }
-        th { background: rgba(5, 15, 34, 0.85); text-align: left; padding: 12px 14px; font-weight: 700; color: #93c5fd; border-bottom: 1.5px solid rgba(125, 211, 252, 0.22); white-space: nowrap; }
-        td { padding: 12px 14px; border-bottom: 1px solid rgba(125, 211, 252, 0.12); vertical-align: middle; }
+        table { width: 100%; border-collapse: collapse; font-size: 0.87rem; color: #e2e8f0; }
+        th { background: rgba(5, 15, 34, 0.88); text-align: left; padding: 11px 13px; font-weight: 700; color: #93c5fd; border-bottom: 1.5px solid rgba(125, 211, 252, 0.22); white-space: nowrap; }
+        td { padding: 11px 13px; border-bottom: 1px solid rgba(125, 211, 252, 0.12); vertical-align: middle; }
         code.pass-box {
-            background: rgba(5, 15, 34, 0.8);
+            background: rgba(5, 15, 34, 0.85);
             border: 1px solid rgba(125, 211, 252, 0.28);
-            padding: 3px 8px;
+            padding: 2px 7px;
             border-radius: 6px;
             font-family: monospace;
-            font-size: 0.85rem;
+            font-size: 0.83rem;
             color: #7dd3fc;
         }
-        .status-pill { padding: 4px 10px; border-radius: 99px; font-size: 0.76rem; font-weight: 700; }
+        .status-pill { padding: 4px 10px; border-radius: 99px; font-size: 0.75rem; font-weight: 700; }
         .st-PENDING, .st-OPEN { background: rgba(245, 158, 11, 0.2); color: #fcd34d; border: 1px solid rgba(252, 211, 77, 0.35); }
         .st-VERIFYING { background: rgba(56, 189, 248, 0.2); color: #7dd3fc; border: 1px solid rgba(125, 211, 252, 0.35); }
         .st-APPROVED, .st-REPLIED { background: rgba(16, 185, 129, 0.2); color: #6ee7b7; border: 1px solid rgba(110, 231, 183, 0.35); }
@@ -825,26 +754,24 @@ BASE_HTML = '''
         }
         .notif-toast {
             pointer-events: auto;
-            background: rgba(6, 20, 46, 0.96);
+            background: rgba(6, 20, 46, 0.98);
             border: 1px solid rgba(56, 189, 248, 0.45);
             border-left: 4px solid #10b981;
             color: #f8fafc;
             padding: 12px 14px;
             border-radius: 12px;
-            box-shadow: 0 14px 30px rgba(2, 8, 20, 0.72);
-            font-size: 0.85rem;
+            font-size: 0.84rem;
             line-height: 1.45;
-            transition: opacity 0.25s ease, transform 0.25s ease;
         }
         .notif-toast.is-cancelled { border-left-color: #ef4444; border-color: rgba(248, 113, 113, 0.45); }
         .notif-toast.is-cs { border-left-color: #38bdf8; }
-        .notif-toast small { display: block; color: #93c5fd; font-size: 0.74rem; margin-top: 4px; }
+        .notif-toast small { display: block; color: #93c5fd; font-size: 0.73rem; margin-top: 4px; }
         .notif-toast.is-cancelled small { color: #fca5a5; }
 
         @media print {
             .no-print { display: none !important; }
             body { background: white; color: black; }
-            .card { box-shadow: none; border: 1px solid #ccc; background: white; color: black; }
+            .card { border: 1px solid #ccc; background: white; color: black; }
         }
         @media (max-width: 640px) {
             .bell-label { display: none; }
@@ -941,27 +868,25 @@ BASE_HTML = '''
             const btn = document.getElementById('hamburgerBtn');
             const menu = document.getElementById('hamburgerMenu');
             const wrap = document.getElementById('hamburgerWrap');
-            if (!btn || !menu || !wrap) return;
-
-            btn.addEventListener('click', function(e) {
-                e.stopPropagation();
-                const isOpen = menu.classList.toggle('open');
-                btn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
-            });
-
-            document.addEventListener('click', function(e) {
-                if (!wrap.contains(e.target)) {
-                    menu.classList.remove('open');
-                    btn.setAttribute('aria-expanded', 'false');
-                }
-            });
-
-            document.addEventListener('keydown', function(e) {
-                if (e.key === 'Escape') {
-                    menu.classList.remove('open');
-                    btn.setAttribute('aria-expanded', 'false');
-                }
-            });
+            if (btn && menu && wrap) {
+                btn.addEventListener('click', function(e) {
+                    e.stopPropagation();
+                    const isOpen = menu.classList.toggle('open');
+                    btn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+                });
+                document.addEventListener('click', function(e) {
+                    if (!wrap.contains(e.target)) {
+                        menu.classList.remove('open');
+                        btn.setAttribute('aria-expanded', 'false');
+                    }
+                });
+                document.addEventListener('keydown', function(e) {
+                    if (e.key === 'Escape') {
+                        menu.classList.remove('open');
+                        btn.setAttribute('aria-expanded', 'false');
+                    }
+                });
+            }
         })();
 
         (function() {
@@ -993,11 +918,7 @@ BASE_HTML = '''
             function updateExclaim(items) {
                 if (!bellExclaim) return;
                 const hasUnread = items.some(n => n.id > lastReadId);
-                if (hasUnread) {
-                    bellExclaim.classList.add('has-alert');
-                } else {
-                    bellExclaim.classList.remove('has-alert');
-                }
+                bellExclaim.classList.toggle('has-alert', hasUnread);
             }
 
             function renderBellPanel(items) {
@@ -1012,26 +933,12 @@ BASE_HTML = '''
                     const isCs = nType === 'CS_REPLY';
                     let title = '✅ Approved — File TXT Siap Di Unduh';
                     let cls = '';
-                    if (isCancelled) {
-                        title = '❌ Pesanan Dibatalkan / Ditolak';
-                        cls = 'cancelled';
-                    } else if (isCs) {
-                        title = '💬 Balasan CS / Admin';
-                        cls = 'cs-reply';
-                    }
+                    if (isCancelled) { title = '❌ Pesanan Dibatalkan / Ditolak'; cls = 'cancelled'; }
+                    else if (isCs) { title = '💬 Balasan CS / Admin'; cls = 'cs-reply'; }
                     const dlHtml = (!isCancelled && !isCs && item.download_url)
                         ? `<a href="${escapeHtml(item.download_url)}" class="notif-dl-link">⬇ Download TXT</a>`
                         : '';
-                    return `
-                        <div class="notif-card-item ${cls}">
-                            <div class="notif-card-title">${title}</div>
-                            <div class="notif-card-msg">${escapeHtml(item.message)}</div>
-                            <div class="notif-card-meta">
-                                <span>${escapeHtml(item.created_at)}</span>
-                                ${dlHtml}
-                            </div>
-                        </div>
-                    `;
+                    return `<div class="notif-card-item ${cls}"><div class="notif-card-title">${title}</div><div class="notif-card-msg">${escapeHtml(item.message)}</div><div class="notif-card-meta"><span>${escapeHtml(item.created_at)}</span>${dlHtml}</div></div>`;
                 }).join('');
             }
 
@@ -1041,33 +948,22 @@ BASE_HTML = '''
                     const isOpen = bellPanel.classList.toggle('open');
                     bellBtn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
                     if (isOpen && latestItems.length) {
-                        const maxId = Math.max(...latestItems.map(i => i.id));
-                        lastReadId = Math.max(lastReadId, maxId);
+                        lastReadId = Math.max(lastReadId, Math.max(...latestItems.map(i => i.id)));
                         localStorage.setItem(READ_KEY, String(lastReadId));
                         updateExclaim(latestItems);
                     }
                 });
-
                 if (markReadBtn) {
                     markReadBtn.addEventListener('click', function() {
                         if (latestItems.length) {
-                            const maxId = Math.max(...latestItems.map(i => i.id));
-                            lastReadId = Math.max(lastReadId, maxId);
+                            lastReadId = Math.max(lastReadId, Math.max(...latestItems.map(i => i.id)));
                             localStorage.setItem(READ_KEY, String(lastReadId));
                             updateExclaim(latestItems);
                         }
                     });
                 }
-
                 document.addEventListener('click', function(e) {
                     if (!bellWrap.contains(e.target)) {
-                        bellPanel.classList.remove('open');
-                        bellBtn.setAttribute('aria-expanded', 'false');
-                    }
-                });
-
-                document.addEventListener('keydown', function(e) {
-                    if (e.key === 'Escape') {
                         bellPanel.classList.remove('open');
                         bellBtn.setAttribute('aria-expanded', 'false');
                     }
@@ -1079,18 +975,9 @@ BASE_HTML = '''
                 const nType = (item.notif_type || 'APPROVED').toUpperCase();
                 const isCancelled = nType === 'CANCELLED';
                 const isCs = nType === 'CS_REPLY';
-                let symbol = '✅';
-                let title = 'Approved — File TXT Siap Di Unduh';
-                let cls = 'notif-toast';
-                if (isCancelled) {
-                    symbol = '❌';
-                    title = 'Pesanan Dibatalkan / Ditolak';
-                    cls = 'notif-toast is-cancelled';
-                } else if (isCs) {
-                    symbol = '💬';
-                    title = 'Balasan CS / Admin';
-                    cls = 'notif-toast is-cs';
-                }
+                let symbol = '✅', title = 'Approved — File TXT Siap Di Unduh', cls = 'notif-toast';
+                if (isCancelled) { symbol = '❌'; title = 'Pesanan Dibatalkan / Ditolak'; cls = 'notif-toast is-cancelled'; }
+                else if (isCs) { symbol = '💬'; title = 'Balasan CS / Admin'; cls = 'notif-toast is-cs'; }
                 const dlHtml = (!isCancelled && !isCs && item.download_url)
                     ? `<div style="margin-top:6px;"><a href="${escapeHtml(item.download_url)}" style="color:#6ee7b7; font-weight:800; text-decoration:underline;">⬇ Download File TXT</a></div>`
                     : '';
@@ -1098,15 +985,11 @@ BASE_HTML = '''
                 toast.className = cls;
                 toast.innerHTML = `<strong>${symbol} ${escapeHtml(title)}</strong><div>${escapeHtml(item.message)}</div>${dlHtml}<small>${escapeHtml(item.created_at)}</small>`;
                 wrap.appendChild(toast);
-
-                setTimeout(() => {
-                    toast.style.opacity = '0';
-                    toast.style.transform = 'translateY(8px)';
-                    setTimeout(() => toast.remove(), 260);
-                }, 6500);
+                setTimeout(() => { toast.remove(); }, 6000);
             }
 
             async function pollNotifications() {
+                if (document.hidden) return;
                 try {
                     const res = await fetch('/api/notifications', { cache: 'no-store' });
                     if (!res.ok) return;
@@ -1115,12 +998,9 @@ BASE_HTML = '''
                     latestItems = list;
                     updateExclaim(list);
                     renderBellPanel(list);
-
                     if (!list.length) return;
-
                     const orderedAsc = [...list].sort((a, b) => a.id - b.id);
                     const maxId = orderedAsc[orderedAsc.length - 1].id;
-
                     if (!initialized) {
                         initialized = true;
                         if (lastSeenId === 0) {
@@ -1129,22 +1009,17 @@ BASE_HTML = '''
                             return;
                         }
                     }
-
                     const newItems = orderedAsc.filter(n => n.id > lastSeenId);
                     for (const item of newItems) {
                         showToast(item);
-                        if (item.id > lastSeenId) {
-                            lastSeenId = item.id;
-                        }
+                        if (item.id > lastSeenId) lastSeenId = item.id;
                     }
                     localStorage.setItem(TOAST_KEY, String(lastSeenId));
-                } catch (err) {
-                    // Abaikan error jaringan sementara
-                }
+                } catch (err) {}
             }
 
-            pollNotifications();
-            setInterval(pollNotifications, 4500);
+            setTimeout(pollNotifications, 1200);
+            setInterval(pollNotifications, 7000);
         })();
     </script>
 </body>
@@ -1178,19 +1053,17 @@ def index():
 
         <div class="hero-boxes-3">
             <div class="dupe-box">
-                <div style="font-size:0.8rem; color:#93c5fd; font-weight:800; letter-spacing:0.4px;">ANTI DUPE FILE</div>
-                <div style="font-size:1.1rem; font-weight:800; margin-top:4px;">Tidak akan dupe file dengan pembeli lain</div>
-                <div style="font-size:0.85rem; color:#e2e8f0; margin-top:6px;">Setiap file stok langsung dikunci saat checkout dan dihapus dari stock setelah terjual.</div>
+                <div style="font-size:0.78rem; color:#93c5fd; font-weight:800;">ANTI DUPE FILE</div>
+                <div style="font-size:1.08rem; font-weight:800; margin-top:4px;">Tidak akan dupe file dengan pembeli lain</div>
+                <div style="font-size:0.84rem; color:#e2e8f0; margin-top:6px;">Setiap file stok langsung dikunci saat checkout dan dihapus dari stock setelah terjual.</div>
             </div>
-
             <div class="dupe-box">
-                <div style="font-size:0.8rem; color:#93c5fd; font-weight:800; letter-spacing:0.4px;">AKSES AKUN</div>
-                <div style="font-size:1.1rem; font-weight:800; margin-top:4px;">login / daftar untuk checkout</div>
-                <div style="font-size:0.85rem; color:#e2e8f0; margin-top:6px;">Masuk atau daftar akun terlebih dahulu sebelum melakukan pembelian stok dan mengunduh file.</div>
+                <div style="font-size:0.78rem; color:#93c5fd; font-weight:800;">AKSES AKUN</div>
+                <div style="font-size:1.08rem; font-weight:800; margin-top:4px;">login / daftar untuk checkout</div>
+                <div style="font-size:0.84rem; color:#e2e8f0; margin-top:6px;">Masuk atau daftar akun terlebih dahulu sebelum melakukan pembelian stok dan mengunduh file.</div>
             </div>
-
             <div class="dupe-box">
-                <div style="font-size:0.8rem; color:#93c5fd; font-weight:800; letter-spacing:0.4px;">GARANSI LAYANAN</div>
+                <div style="font-size:0.78rem; color:#93c5fd; font-weight:800;">GARANSI LAYANAN</div>
                 <div style="margin-top:4px; line-height:1.45;">
                     <strong class="refund-lead">reffund saldo?</strong>
                     <span class="refund-desc">jika ada kendala atau masalah setelah membeli ressult, maka akan di reffund 100% oleh admin.</span>
@@ -1213,10 +1086,10 @@ def index():
         <div class="card">
             <div>
                 <span class="badge">{{ item.badge }}</span>
-                <h2 style="font-size:1.3rem; font-weight:800; color:var(--navy);">{{ item.name }}</h2>
-                <p style="font-size:0.88rem; color:var(--text-muted); margin-top:6px;">{{ item.desc }}</p>
+                <h2 style="font-size:1.28rem; font-weight:800; color:var(--navy);">{{ item.name }}</h2>
+                <p style="font-size:0.87rem; color:var(--text-muted); margin-top:6px;">{{ item.desc }}</p>
                 <div class="price-tag">{{ item.price | rp }}</div>
-                <div style="font-size:0.82rem; font-weight:700; color:var(--cyan);">{{ item.lines }}</div>
+                <div style="font-size:0.8rem; font-weight:700; color:var(--cyan);">{{ item.lines }}</div>
                 <div class="stock-box">
                     <span>Stok Tersedia:</span>
                     <span class="stock-num">{{ stocks[key] }} File</span>
@@ -1230,13 +1103,9 @@ def index():
                     <input type="number" name="qty" min="1" max="{{ stocks[key] if stocks[key] > 0 else 1 }}" value="1" required {% if stocks[key] == 0 %}disabled{% endif %}>
                 </div>
                 {% if stocks[key] > 0 %}
-                    <button type="submit" class="btn btn-primary" style="width:100%; justify-content:center; padding:12px;">
-                        Beli Sekarang →
-                    </button>
+                    <button type="submit" class="btn btn-primary" style="width:100%; justify-content:center; padding:11px;">Beli Sekarang →</button>
                 {% else %}
-                    <button type="button" class="btn" style="width:100%; justify-content:center; background:rgba(15, 23, 42, 0.7); color:#94a3b8; border:1px solid rgba(148, 163, 184, 0.25); cursor:not-allowed;" disabled>
-                        Stok Habis
-                    </button>
+                    <button type="button" class="btn" style="width:100%; justify-content:center; background:rgba(15, 23, 42, 0.7); color:#94a3b8; cursor:not-allowed;" disabled>Stok Habis</button>
                 {% endif %}
             </form>
         </div>
@@ -1246,39 +1115,20 @@ def index():
     <div class="grid-2">
         <div class="card" style="justify-content:flex-start;">
             <span class="badge">PANDUAN SINGKAT</span>
-            <h3 style="font-size:1.25rem; font-weight:800; color:var(--navy);">Penjelasan Umum Ress Nontrue</h3>
+            <h3 style="font-size:1.2rem; font-weight:800; color:var(--navy);">Penjelasan Umum Ress Nontrue</h3>
             <ul class="info-list">
-                <li>
-                    <b>Apa itu Data Ress Nontrue?</b>
-                    Kumpulan log data akun Roblox yang disusun rapi dalam format teks per baris (1 baris = 1 entri data) di dalam file <code>.txt</code> sesuai paket variannya.
-                </li>
-                <li>
-                    <b>Sistem 1 File = 1 Pembeli (Anti Dupe)</b>
-                    Begitu kamu checkout, file langsung dikunci pada invoice pesanan sehingga tidak terserobot antrean pembeli lain.
-                </li>
-                <li>
-                    <b>Kode Unik 3 Digit</b>
-                    Setiap invoice mendapat tambahan kode unik otomatis untuk memudahkan pencocokan mutasi pembayaran.
-                </li>
+                <li><b>Apa itu Data Ress Nontrue?</b>Kumpulan log data akun Roblox yang disusun rapi dalam format teks per baris di dalam file <code>.txt</code> sesuai paket variannya.</li>
+                <li><b>Sistem 1 File = 1 Pembeli (Anti Dupe)</b>Begitu kamu checkout, file langsung dikunci pada invoice pesanan sehingga tidak terserobot antrean pembeli lain.</li>
+                <li><b>Kode Unik 3 Digit</b>Setiap invoice mendapat tambahan kode unik otomatis untuk memudahkan pencocokan mutasi pembayaran.</li>
             </ul>
         </div>
-
         <div class="card" style="justify-content:flex-start;">
             <span class="badge">KEAMANAN TRANSAKSI</span>
-            <h3 style="font-size:1.25rem; font-weight:800; color:var(--navy);">Verified Payment &amp; Bug report</h3>
+            <h3 style="font-size:1.2rem; font-weight:800; color:var(--navy);">Verified Payment &amp; Bug report</h3>
             <ul class="info-list">
-                <li>
-                    <b>Wajib ACC Admin Terlebih Dahulu</b>
-                    Upload bukti transfer belum otomatis membuka file. Admin akan mengecek kesesuaian nominal dan bukti bayar terlebih dahulu sebelum melakukan ACC.
-                </li>
-                <li>
-                    <b>Auto-Rename File TXT (PSN-Kode.txt)</b>
-                    Begitu di-ACC, file stok otomatis diproses menjadi file <code>.txt</code> bernama sesuai kode invoice acak dan langsung siap diunduh.
-                </li>
-                <li>
-                    <b>Bug report &amp; Kontak CS</b>
-                    Jika menemukan bug atau kendala setelah membeli ressult, buka menu <a href="/bug-report" style="color:#38bdf8; font-weight:700;">Bug report</a> atau <a href="/cs-chat" style="color:#38bdf8; font-weight:700;">Kontak CS / Chat</a>.
-                </li>
+                <li><b>Wajib ACC Admin Terlebih Dahulu</b>Upload bukti transfer belum otomatis membuka file. Admin akan mengecek kesesuaian nominal dan bukti bayar terlebih dahulu.</li>
+                <li><b>Auto-Rename File TXT (PSN-Kode.txt)</b>Begitu di-ACC, file stok otomatis diproses menjadi file <code>.txt</code> bernama sesuai kode invoice acak dan siap diunduh.</li>
+                <li><b>Bug report &amp; Kontak CS</b>Jika menemukan bug atau kendala, buka menu <a href="/bug-report" style="color:#38bdf8; font-weight:700;">Bug report</a> atau <a href="/cs-chat" style="color:#38bdf8; font-weight:700;">Kontak CS / Chat</a>.</li>
             </ul>
         </div>
     </div>
@@ -1294,37 +1144,23 @@ def riwayat_transaksi():
     conn = get_db()
     cur = conn.cursor()
     variants = get_variants(cur)
-    cur.execute('''
-        SELECT invoice, variant, qty, final_total, status, created_at
-        FROM orders
-        WHERE user_id = %s
-        ORDER BY id DESC
-    ''', (session['user_id'],))
+    cur.execute("SELECT invoice, variant, qty, final_total, status, created_at FROM orders WHERE user_id = %s ORDER BY id DESC", (session['user_id'],))
     my_orders = cur.fetchall()
     cur.close()
     conn.close()
 
     html = '''
-    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:18px;">
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:16px;">
         <div>
-            <h2 class="section-heading" style="font-size:1.6rem;">Riwayat Transaksi Saya</h2>
-            <span class="section-sub">Menampilkan seluruh riwayat transaksi milik akun {{ session.get('username') }}</span>
+            <h2 class="section-heading" style="font-size:1.5rem;">Riwayat Transaksi Saya</h2>
+            <span class="section-sub">Seluruh riwayat transaksi milik akun {{ session.get('username') }}</span>
         </div>
         <a href="/" class="btn btn-outline">← Halaman Utama</a>
     </div>
-
     <div class="table-wrap">
         <table>
             <thead>
-                <tr>
-                    <th>Invoice</th>
-                    <th>Varian</th>
-                    <th>Jumlah</th>
-                    <th>Total Bayar</th>
-                    <th>Status</th>
-                    <th>Waktu</th>
-                    <th>Aksi</th>
-                </tr>
+                <tr><th>Invoice</th><th>Varian</th><th>Jumlah</th><th>Total Bayar</th><th>Status</th><th>Waktu</th><th>Aksi</th></tr>
             </thead>
             <tbody>
                 {% for r in my_orders %}
@@ -1335,10 +1171,10 @@ def riwayat_transaksi():
                     <td><b>{{ r.final_total | rp }}</b></td>
                     <td><span class="status-pill st-{{ r.status }}">{{ r.status }}</span></td>
                     <td><small style="color:var(--text-muted);">{{ r.created_at }}</small></td>
-                    <td><a href="/order/{{ r.invoice }}" class="btn btn-primary" style="padding:6px 12px; font-size:0.82rem;">Buka Detail</a></td>
+                    <td><a href="/order/{{ r.invoice }}" class="btn btn-primary" style="padding:6px 12px; font-size:0.8rem;">Buka Detail</a></td>
                 </tr>
                 {% else %}
-                <tr><td colspan="7" style="text-align:center; padding:26px; color:var(--text-muted);">Kamu belum memiliki riwayat transaksi.</td></tr>
+                <tr><td colspan="7" style="text-align:center; padding:24px; color:var(--text-muted);">Kamu belum memiliki riwayat transaksi.</td></tr>
                 {% endfor %}
             </tbody>
         </table>
@@ -1367,14 +1203,14 @@ def cs_chat():
             return redirect(url_for('cs_chat'))
 
         now_str = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
-        cur.execute('''
-            INSERT INTO cs_tickets (user_id, username, invoice, reason, status, created_at)
-            VALUES (%s, %s, %s, %s, 'OPEN', %s)
-        ''', (session['user_id'], session['username'], invoice, reason, now_str))
+        cur.execute(
+            "INSERT INTO cs_tickets (user_id, username, invoice, reason, status, created_at) VALUES (%s, %s, %s, %s, 'OPEN', %s)",
+            (session['user_id'], session['username'], invoice, reason, now_str)
+        )
         conn.commit()
         cur.close()
         conn.close()
-        flash(f"Laporan / Chat CS untuk invoice {invoice} berhasil dikirim. Silakan tunggu balasan admin.")
+        flash(f"Pesan CS untuk invoice {invoice} berhasil dikirim.")
         return redirect(url_for('cs_chat'))
 
     cur.execute("SELECT * FROM cs_tickets WHERE user_id = %s ORDER BY id DESC", (session['user_id'],))
@@ -1383,17 +1219,14 @@ def cs_chat():
     conn.close()
 
     html = '''
-    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:20px;">
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:18px;">
         <div>
-            <h2 class="section-heading" style="font-size:1.6rem;">💬 Kontak CS / Chat</h2>
-            <span class="section-sub">Kirim kode invoice yang bermasalah beserta alasannya, lalu pantau balasan dari admin</span>
+            <h2 class="section-heading" style="font-size:1.5rem;">💬 Kontak CS / Chat</h2>
+            <span class="section-sub">Kirim kode invoice bermasalah beserta alasannya</span>
         </div>
         <a href="/" class="btn btn-outline">← Halaman Utama</a>
     </div>
-
-    <div style="max-width:640px; margin-bottom:28px;" class="card">
-        <span class="badge">BANTUAN &amp; KENDALA INVOICE</span>
-        <h3 style="font-size:1.2rem; font-weight:800; color:var(--navy); margin-bottom:14px;">Kirim Pesan ke CS / Admin</h3>
+    <div style="max-width:620px; margin-bottom:24px;" class="card">
         <form method="POST">
             <div class="form-group">
                 <label>Kode Invoice yang Bermasalah</label>
@@ -1406,23 +1239,16 @@ def cs_chat():
             </div>
             <div class="form-group">
                 <label>Alasan / Detail Kendala</label>
-                <textarea name="reason" rows="4" placeholder="Jelaskan kendala pada invoice tersebut..." required></textarea>
+                <textarea name="reason" rows="3" placeholder="Jelaskan kendala pada invoice tersebut..." required></textarea>
             </div>
-            <button type="submit" class="btn btn-primary" style="width:100%; justify-content:center; padding:12px;">Kirim ke CS</button>
+            <button type="submit" class="btn btn-primary" style="width:100%; justify-content:center; padding:11px;">Kirim ke CS</button>
         </form>
     </div>
-
-    <h3 class="section-heading" style="margin-bottom:12px;">Riwayat Kontak CS Saya</h3>
+    <h3 class="section-heading" style="margin-bottom:10px;">Riwayat Kontak CS Saya</h3>
     <div class="table-wrap">
         <table>
             <thead>
-                <tr>
-                    <th>Invoice</th>
-                    <th>Alasan Kendala</th>
-                    <th>Balasan CS / Admin</th>
-                    <th>Status</th>
-                    <th>Waktu</th>
-                </tr>
+                <tr><th>Invoice</th><th>Alasan</th><th>Balasan CS / Admin</th><th>Status</th><th>Waktu</th></tr>
             </thead>
             <tbody>
                 {% for t in tickets %}
@@ -1434,14 +1260,14 @@ def cs_chat():
                             <div style="color:#6ee7b7; font-weight:700;">{{ t.admin_reply }}</div>
                             <small style="color:var(--text-muted);">{{ t.replied_at or '' }}</small>
                         {% else %}
-                            <span style="color:var(--text-muted); font-size:0.82rem;">Menunggu balasan admin...</span>
+                            <span style="color:var(--text-muted); font-size:0.8rem;">Menunggu balasan...</span>
                         {% endif %}
                     </td>
                     <td><span class="status-pill st-{{ t.status }}">{{ t.status }}</span></td>
                     <td><small style="color:var(--text-muted);">{{ t.created_at }}</small></td>
                 </tr>
                 {% else %}
-                <tr><td colspan="5" style="text-align:center; padding:26px; color:var(--text-muted);">Belum ada riwayat kontak CS.</td></tr>
+                <tr><td colspan="5" style="text-align:center; padding:24px; color:var(--text-muted);">Belum ada riwayat kontak CS.</td></tr>
                 {% endfor %}
             </tbody>
         </table>
@@ -1477,24 +1303,18 @@ def refund_page():
             conn.close()
             return redirect(url_for('refund_page'))
 
-        cur.execute(
-            "SELECT id FROM refund_requests WHERE invoice = %s AND user_id = %s AND status = 'PENDING'",
-            (invoice, session['user_id'])
-        )
+        cur.execute("SELECT id FROM refund_requests WHERE invoice = %s AND user_id = %s AND status = 'PENDING'", (invoice, session['user_id']))
         if cur.fetchone():
-            flash(f"Pengajuan reffund untuk invoice {invoice} sudah ada dan sedang menunggu keputusan admin.")
+            flash(f"Pengajuan reffund untuk invoice {invoice} sudah ada dan sedang diproses.")
             cur.close()
             conn.close()
             return redirect(url_for('refund_page'))
 
-        saved_qris = None
-        qris_bytes = None
-        qris_mime = None
+        saved_qris = qris_bytes = qris_mime = None
         if qris_file_obj and qris_file_obj.filename:
             ext = os.path.splitext(qris_file_obj.filename)[1].lower()
-            allowed_exts = {'.png', '.jpg', '.jpeg', '.webp'}
-            if ext not in allowed_exts:
-                flash("Format QRIS harus berupa gambar (.png, .jpg, .jpeg, .webp).")
+            if ext not in {'.png', '.jpg', '.jpeg', '.webp'}:
+                flash("Format QRIS harus gambar (.png, .jpg, .jpeg, .webp).")
                 cur.close()
                 conn.close()
                 return redirect(url_for('refund_page'))
@@ -1511,7 +1331,7 @@ def refund_page():
         conn.commit()
         cur.close()
         conn.close()
-        flash(f"Pengajuan reffund saldo untuk invoice {invoice} berhasil dikirim dan menunggu keputusan admin.")
+        flash(f"Pengajuan reffund saldo untuk invoice {invoice} berhasil dikirim.")
         return redirect(url_for('refund_page'))
 
     cur.execute("SELECT * FROM refund_requests WHERE user_id = %s ORDER BY id DESC", (session['user_id'],))
@@ -1520,51 +1340,27 @@ def refund_page():
     conn.close()
 
     html = '''
-    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:20px;">
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:18px;">
         <div>
-            <h2 class="section-heading" style="font-size:1.6rem;">Reffund saldo</h2>
-            <span class="section-sub">Ajukan reffund saldo dengan nomor payment + QRIS (jika ada) serta alasan kendala</span>
+            <h2 class="section-heading" style="font-size:1.5rem;">Reffund saldo</h2>
+            <span class="section-sub">Ajukan reffund saldo dengan nomor payment + QRIS (jika ada)</span>
         </div>
         <a href="/" class="btn btn-outline">← Halaman Utama</a>
     </div>
-
-    <div style="max-width:620px; margin-bottom:28px;" class="card">
-        <span class="badge">PENGAJUAN REFFUND</span>
-        <h3 style="font-size:1.2rem; font-weight:800; color:var(--navy); margin-bottom:14px;">Form Reffund saldo</h3>
+    <div style="max-width:600px; margin-bottom:24px;" class="card">
         <form method="POST" enctype="multipart/form-data">
-            <div class="form-group">
-                <label>Kode invoice yg ingin di reffund</label>
-                <input type="text" name="invoice" placeholder="Contoh: PSN-XXXX-XXXX-XXXX" required>
-            </div>
-            <div class="form-group">
-                <label>Nomor payment (DANA / OVO / GoPay / Rekening)</label>
-                <input type="text" name="payment_number" placeholder="Contoh: DANA 08xxxxxxxxxx / BCA 1234567890" required>
-            </div>
-            <div class="form-group">
-                <label>QRIS tujuan reffund (jika ada)</label>
-                <input type="file" name="refund_qris" accept="image/*">
-            </div>
-            <div class="form-group">
-                <label>Alasan reffund</label>
-                <textarea name="reason" rows="4" placeholder="Jelaskan kendala atau masalah setelah membeli ressult..." required></textarea>
-            </div>
-            <button type="submit" class="btn btn-primary" style="width:100%; justify-content:center; padding:12px;">Ajukan Reffund saldo</button>
+            <div class="form-group"><label>Kode invoice yg ingin di reffund</label><input type="text" name="invoice" placeholder="Contoh: PSN-XXXX-XXXX-XXXX" required></div>
+            <div class="form-group"><label>Nomor payment (DANA / OVO / GoPay / Rekening)</label><input type="text" name="payment_number" placeholder="Contoh: DANA 08xxxxxxxxxx" required></div>
+            <div class="form-group"><label>QRIS tujuan reffund (jika ada)</label><input type="file" name="refund_qris" accept="image/*"></div>
+            <div class="form-group"><label>Alasan reffund</label><textarea name="reason" rows="3" placeholder="Jelaskan kendala..." required></textarea></div>
+            <button type="submit" class="btn btn-primary" style="width:100%; justify-content:center; padding:11px;">Ajukan Reffund saldo</button>
         </form>
     </div>
-
-    <h3 class="section-heading" style="margin-bottom:12px;">Riwayat Pengajuan Reffund saldo</h3>
+    <h3 class="section-heading" style="margin-bottom:10px;">Riwayat Pengajuan Reffund saldo</h3>
     <div class="table-wrap">
         <table>
             <thead>
-                <tr>
-                    <th>Kode invoice</th>
-                    <th>Nominal</th>
-                    <th>Nomor payment</th>
-                    <th>QRIS</th>
-                    <th>Alasan reffund</th>
-                    <th>Status Admin</th>
-                    <th>Waktu</th>
-                </tr>
+                <tr><th>Kode invoice</th><th>Nominal</th><th>Nomor payment</th><th>QRIS</th><th>Alasan</th><th>Status</th><th>Waktu</th></tr>
             </thead>
             <tbody>
                 {% for r in my_refunds %}
@@ -1572,19 +1368,13 @@ def refund_page():
                     <td><b>{{ r.invoice }}</b></td>
                     <td><b>{{ r.amount | rp }}</b></td>
                     <td><code class="pass-box">{{ r.payment_number }}</code></td>
-                    <td>
-                        {% if r.qris_file %}
-                            <span style="color:#6ee7b7; font-size:0.8rem; font-weight:700;">Ada QRIS</span>
-                        {% else %}
-                            <span style="color:var(--text-muted); font-size:0.8rem;">-</span>
-                        {% endif %}
-                    </td>
+                    <td>{% if r.qris_file %}<span style="color:#6ee7b7; font-size:0.78rem; font-weight:700;">Ada</span>{% else %}-{% endif %}</td>
                     <td>{{ r.reason }}</td>
                     <td><span class="status-pill st-{{ r.status }}">{{ r.status }}</span></td>
                     <td><small style="color:var(--text-muted);">{{ r.created_at }}</small></td>
                 </tr>
                 {% else %}
-                <tr><td colspan="7" style="text-align:center; padding:26px; color:var(--text-muted);">Belum ada pengajuan reffund saldo.</td></tr>
+                <tr><td colspan="7" style="text-align:center; padding:24px; color:var(--text-muted);">Belum ada pengajuan reffund saldo.</td></tr>
                 {% endfor %}
             </tbody>
         </table>
@@ -1599,46 +1389,32 @@ def bug_report():
         page_url = request.form.get('page_url', '/').strip()
         description = request.form.get('description', '').strip()
         if not description:
-            flash("Silakan tulis detail bug atau kendala terlebih dahulu.")
+            flash("Silakan tulis detail bug terlebih dahulu.")
             return redirect(url_for('bug_report'))
 
-        now_str = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
         conn = get_db()
         cur = conn.cursor()
         cur.execute(
             "INSERT INTO bug_reports (reporter, page_url, description, created_at) VALUES (%s, %s, %s, %s)",
-            (reporter, page_url, description, now_str)
+            (reporter, page_url, description, datetime.now().strftime('%Y-%m-%d %H:%M:%S'))
         )
         conn.commit()
         cur.close()
         conn.close()
-        flash("Laporan bug berhasil dikirim dan tercatat di panel admin.")
+        flash("Laporan bug berhasil dikirim.")
         return redirect(url_for('bug_report'))
 
     html = '''
-    <div style="max-width:620px; margin:20px auto;" class="card">
+    <div style="max-width:600px; margin:16px auto;" class="card">
         <span class="badge">LAPORAN MASALAH</span>
-        <h2 style="font-size:1.5rem; font-weight:800; color:var(--navy); margin-bottom:6px;">Bug report</h2>
-        <p style="font-size:0.9rem; color:var(--text-muted); margin-bottom:18px;">
-            Laporkan bug, error halaman, atau kendala transaksi agar segera diperiksa oleh admin.
-        </p>
-
+        <h2 style="font-size:1.45rem; font-weight:800; color:var(--navy); margin-bottom:14px;">Bug report</h2>
         <form method="POST">
             {% if not session.get('user_id') %}
-            <div class="form-group">
-                <label>Nama / Username Kamu</label>
-                <input type="text" name="reporter" placeholder="Minimal 8 huruf/angka" required>
-            </div>
+            <div class="form-group"><label>Nama / Username</label><input type="text" name="reporter" placeholder="Minimal 8 huruf/angka" required></div>
             {% endif %}
-            <div class="form-group">
-                <label>Halaman / Fitur yang Bermasalah</label>
-                <input type="text" name="page_url" value="/" placeholder="Contoh: /checkout atau /profile" required>
-            </div>
-            <div class="form-group">
-                <label>Deskripsi Bug / Kendala</label>
-                <textarea name="description" rows="4" placeholder="Jelaskan kronologi bug atau kendala yang dialami..." required></textarea>
-            </div>
-            <button type="submit" class="btn btn-primary" style="padding:11px 20px;">Kirim Bug report</button>
+            <div class="form-group"><label>Halaman / Fitur</label><input type="text" name="page_url" value="/" required></div>
+            <div class="form-group"><label>Deskripsi Bug</label><textarea name="description" rows="4" placeholder="Jelaskan kendala..." required></textarea></div>
+            <button type="submit" class="btn btn-primary" style="padding:10px 18px;">Kirim Bug report</button>
         </form>
     </div>
     '''
@@ -1647,7 +1423,7 @@ def bug_report():
 @app.route('/profile', methods=['GET', 'POST'])
 def profile():
     if not session.get('user_id'):
-        flash("Silakan masuk terlebih dahulu untuk membuka halaman Profile.")
+        flash("Silakan masuk terlebih dahulu untuk membuka Profile.")
         return redirect(url_for('login'))
 
     conn = get_db()
@@ -1664,22 +1440,19 @@ def profile():
         old_pw = request.form.get('old_password', '')
         new_pw = request.form.get('new_password', '')
         confirm_pw = request.form.get('confirm_password', '')
-
         can_change, cd_msg = get_password_cooldown_status(user['last_pw_change'])
         if not can_change:
             flash(f"Belum bisa ganti password: {cd_msg}.")
         elif old_pw != user['password']:
             flash("Password lama tidak sesuai.")
         elif not ALNUM_8_PATTERN.match(new_pw):
-            flash("Password baru minimal 8 huruf/angka (A-Z/a-z/0-9).")
+            flash("Password baru minimal 8 huruf/angka.")
         elif new_pw != confirm_pw:
             flash("Konfirmasi password baru tidak cocok.")
         else:
             now_str = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
-            cur.execute("UPDATE users SET password = %s, last_pw_change = %s WHERE id = %s",
-                        (new_pw, now_str, user['id']))
-            cur.execute('''INSERT INTO password_logs (user_id, username, old_password, new_password, changed_at)
-                        VALUES (%s, %s, %s, %s, %s)''',
+            cur.execute("UPDATE users SET password = %s, last_pw_change = %s WHERE id = %s", (new_pw, now_str, user['id']))
+            cur.execute("INSERT INTO password_logs (user_id, username, old_password, new_password, changed_at) VALUES (%s, %s, %s, %s, %s)",
                         (user['id'], user['username'], user['password'], new_pw, now_str))
             conn.commit()
             flash("Password berhasil diperbarui!")
@@ -1691,53 +1464,28 @@ def profile():
     can_change_pw, pw_cooldown_text = get_password_cooldown_status(user['last_pw_change'])
 
     html = '''
-    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:20px;">
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:18px;">
         <div>
-            <h2 class="section-heading" style="font-size:1.6rem;">Profile Pengguna — {{ user.username }}</h2>
-            <span class="section-sub">Kelola keamanan akun dan pengaturan ganti password (7 hari)</span>
+            <h2 class="section-heading" style="font-size:1.5rem;">Profile — {{ user.username }}</h2>
+            <span class="section-sub">Pengaturan akun &amp; ganti password (cooldown 7 hari)</span>
         </div>
         <a href="/" class="btn btn-outline">← Halaman Utama</a>
     </div>
-
     <div class="grid-3">
-        <div class="stat-card">
-            <div class="stat-label">Username</div>
-            <div class="stat-val" style="font-size:1.25rem;">{{ user.username }}</div>
-        </div>
-        <div class="stat-card">
-            <div class="stat-label">Nomor WhatsApp</div>
-            <div class="stat-val" style="font-size:1.25rem;">{{ user.whatsapp }}</div>
-        </div>
-        <div class="stat-card">
-            <div class="stat-label">Status Ganti Password</div>
-            <div class="stat-val" style="font-size:0.95rem; color:{% if can_change_pw %}#6ee7b7{% else %}#fcd34d{% endif %};">{{ pw_cooldown_text }}</div>
-        </div>
+        <div class="stat-card"><div class="stat-label">Username</div><div class="stat-val" style="font-size:1.2rem;">{{ user.username }}</div></div>
+        <div class="stat-card"><div class="stat-label">WhatsApp</div><div class="stat-val" style="font-size:1.2rem;">{{ user.whatsapp }}</div></div>
+        <div class="stat-card"><div class="stat-label">Cooldown Password</div><div class="stat-val" style="font-size:0.92rem; color:{% if can_change_pw %}#6ee7b7{% else %}#fcd34d{% endif %};">{{ pw_cooldown_text }}</div></div>
     </div>
-
     <div class="card pw-card">
-        <div class="pw-card-header">
-            <span class="badge" style="margin-bottom:8px;">KEAMANAN AKUN</span>
-            <h3 style="font-size:1.2rem; font-weight:800; color:var(--navy);">Ganti Password</h3>
-        </div>
+        <div class="pw-card-header"><h3 style="font-size:1.15rem; font-weight:800; color:var(--navy);">Ganti Password</h3></div>
         <form method="POST">
-            <div class="form-group">
-                <label>Password Saat Ini</label>
-                <input type="password" name="old_password" placeholder="Masukkan password saat ini" required>
-            </div>
-            <div class="form-group">
-                <label>Password Baru (Min. 8 Huruf/Angka)</label>
-                <input type="password" name="new_password" pattern="[A-Za-z0-9]{8,}" minlength="8" placeholder="Minimal 8 huruf/angka" required>
-            </div>
-            <div class="form-group">
-                <label>Konfirmasi Password Baru</label>
-                <input type="password" name="confirm_password" pattern="[A-Za-z0-9]{8,}" minlength="8" placeholder="Ulangi password baru" required>
-            </div>
+            <div class="form-group"><label>Password Saat Ini</label><input type="password" name="old_password" required></div>
+            <div class="form-group"><label>Password Baru (Min. 8 Huruf/Angka)</label><input type="password" name="new_password" pattern="[A-Za-z0-9]{8,}" minlength="8" required></div>
+            <div class="form-group"><label>Konfirmasi Password Baru</label><input type="password" name="confirm_password" pattern="[A-Za-z0-9]{8,}" minlength="8" required></div>
             {% if can_change_pw %}
-                <button type="submit" class="btn btn-primary" style="width:100%; justify-content:center; padding:12px;">Simpan Password Baru</button>
+                <button type="submit" class="btn btn-primary" style="width:100%; justify-content:center; padding:11px;">Simpan Password Baru</button>
             {% else %}
-                <button type="button" class="btn" style="width:100%; justify-content:center; padding:12px; background:rgba(15,23,42,0.75); color:#94a3b8; cursor:not-allowed;" disabled>
-                    Menunggu Cooldown 7 Hari
-                </button>
+                <button type="button" class="btn" style="width:100%; justify-content:center; padding:11px; background:rgba(15,23,42,0.75); color:#94a3b8; cursor:not-allowed;" disabled>Menunggu Cooldown 7 Hari</button>
             {% endif %}
         </form>
     </div>
@@ -1747,18 +1495,15 @@ def profile():
 @app.route('/register', methods=['GET', 'POST'])
 def register():
     if is_rate_limited(f"reg:{get_client_ip()}", limit=8, window_sec=60):
-        flash("Terlalu banyak percobaan pendaftaran. Tunggu sebentar.")
+        flash("Terlalu banyak percobaan pendaftaran.")
         return redirect(url_for('register'))
 
     if request.method == 'POST':
         username = request.form['username'].strip()
         password = request.form['password']
         whatsapp = request.form['whatsapp'].strip()
-        if not ALNUM_8_PATTERN.match(username):
-            flash("Username minimal 8 huruf/angka (hanya huruf A-Z/a-z dan angka 0-9).")
-            return redirect(url_for('register'))
-        if not ALNUM_8_PATTERN.match(password):
-            flash("Password minimal 8 huruf/angka (hanya huruf A-Z/a-z dan angka 0-9).")
+        if not ALNUM_8_PATTERN.match(username) or not ALNUM_8_PATTERN.match(password):
+            flash("Username dan password minimal 8 huruf/angka.")
             return redirect(url_for('register'))
         conn = get_db()
         cur = conn.cursor()
@@ -1767,35 +1512,25 @@ def register():
             cur.execute("INSERT INTO users (username, password, whatsapp, last_pw_change) VALUES (%s, %s, %s, %s)",
                         (username, password, whatsapp, now_str))
             conn.commit()
-            flash("Pendaftaran berhasil! Silakan masuk menggunakan akunmu.")
+            flash("Pendaftaran berhasil! Silakan login.")
             return redirect(url_for('login'))
         except psycopg.IntegrityError:
             conn.rollback()
-            flash("Username sudah dipakai, silakan pilih username lain.")
+            flash("Username sudah dipakai.")
         finally:
             cur.close()
             conn.close()
 
     html = '''
-    <div style="max-width:440px; margin:40px auto;" class="card">
-        <h2 style="font-size:1.5rem; font-weight:800; margin-bottom:6px; color:var(--navy);">Daftar Akun Baru</h2>
-        <p style="font-size:0.88rem; color:var(--text-muted); margin-bottom:20px;">Username dan password minimal 8 huruf/angka, serta nomor WhatsApp aktif.</p>
+    <div style="max-width:430px; margin:32px auto;" class="card">
+        <h2 style="font-size:1.45rem; font-weight:800; margin-bottom:14px; color:var(--navy);">Daftar Akun Baru</h2>
         <form method="POST">
-            <div class="form-group">
-                <label>Username (Min. 8 Huruf/Angka)</label>
-                <input type="text" name="username" pattern="[A-Za-z0-9]{8,}" minlength="8" title="Minimal 8 karakter huruf atau angka" required>
-            </div>
-            <div class="form-group">
-                <label>Password (Min. 8 Huruf/Angka)</label>
-                <input type="password" name="password" pattern="[A-Za-z0-9]{8,}" minlength="8" title="Minimal 8 karakter huruf atau angka" required>
-            </div>
-            <div class="form-group">
-                <label>Nomor WhatsApp</label>
-                <input type="text" name="whatsapp" placeholder="08xxxxxxxxxx" required>
-            </div>
-            <button type="submit" class="btn btn-primary" style="width:100%; justify-content:center; padding:12px;">Buat Akun</button>
+            <div class="form-group"><label>Username (Min. 8 Huruf/Angka)</label><input type="text" name="username" pattern="[A-Za-z0-9]{8,}" minlength="8" required></div>
+            <div class="form-group"><label>Password (Min. 8 Huruf/Angka)</label><input type="password" name="password" pattern="[A-Za-z0-9]{8,}" minlength="8" required></div>
+            <div class="form-group"><label>Nomor WhatsApp</label><input type="text" name="whatsapp" placeholder="08xxxxxxxxxx" required></div>
+            <button type="submit" class="btn btn-primary" style="width:100%; justify-content:center; padding:11px;">Buat Akun</button>
         </form>
-        <p style="margin-top:16px; font-size:0.85rem; text-align:center; color:var(--text-muted);">Sudah punya akun? <a href="/login" style="color:#38bdf8; font-weight:700;">Login di sini</a></p>
+        <p style="margin-top:14px; font-size:0.85rem; text-align:center; color:var(--text-muted);">Sudah punya akun? <a href="/login" style="color:#38bdf8; font-weight:700;">Login di sini</a></p>
     </div>
     '''
     return render_page(html)
@@ -1824,28 +1559,20 @@ def login():
             session['is_admin'] = bool(user['is_admin'])
             session['admin_pin_ok'] = False
             if user['is_admin']:
-                flash("Login admin berhasil. Masukkan PIN Admin & Admin Key untuk membuka Panel Admin.")
                 return redirect(url_for('admin_pin_verify'))
-            flash(f"Selamat datang kembali, {user['username']}!")
+            flash(f"Selamat datang, {user['username']}!")
             return redirect(url_for('index'))
         flash("Username atau password salah.")
 
     html = '''
-    <div style="max-width:440px; margin:40px auto;" class="card">
-        <h2 style="font-size:1.5rem; font-weight:800; margin-bottom:6px; color:var(--navy);">Login ke NONTRUESTOCK</h2>
-        <p style="font-size:0.88rem; color:var(--text-muted); margin-bottom:20px;">Login untuk membeli stok dan mengunduh file pesanan.</p>
+    <div style="max-width:430px; margin:32px auto;" class="card">
+        <h2 style="font-size:1.45rem; font-weight:800; margin-bottom:14px; color:var(--navy);">Login ke NONTRUESTOCK</h2>
         <form method="POST">
-            <div class="form-group">
-                <label>Username</label>
-                <input type="text" name="username" required>
-            </div>
-            <div class="form-group">
-                <label>Password</label>
-                <input type="password" name="password" required>
-            </div>
-            <button type="submit" class="btn btn-primary" style="width:100%; justify-content:center; padding:12px;">Login</button>
+            <div class="form-group"><label>Username</label><input type="text" name="username" required></div>
+            <div class="form-group"><label>Password</label><input type="password" name="password" required></div>
+            <button type="submit" class="btn btn-primary" style="width:100%; justify-content:center; padding:11px;">Login</button>
         </form>
-        <p style="margin-top:16px; font-size:0.85rem; text-align:center; color:var(--text-muted);">Belum punya akun? <a href="/register" style="color:#38bdf8; font-weight:700;">Daftar sekarang</a></p>
+        <p style="margin-top:14px; font-size:0.85rem; text-align:center; color:var(--text-muted);">Belum punya akun? <a href="/register" style="color:#38bdf8; font-weight:700;">Daftar sekarang</a></p>
     </div>
     '''
     return render_page(html)
@@ -1854,36 +1581,24 @@ def login():
 def admin_pin_verify():
     if not session.get('user_id') or not session.get('is_admin'):
         return redirect(url_for('login'))
-
-    ip = get_client_ip()
-    if is_rate_limited(f"pin:{ip}", limit=6, window_sec=120):
-        flash("Terlalu banyak percobaan verifikasi admin. Tunggu 2 menit.")
+    if is_rate_limited(f"pin:{get_client_ip()}", limit=6, window_sec=120):
+        flash("Terlalu banyak percobaan. Tunggu 2 menit.")
         return redirect(url_for('index'))
 
     if request.method == 'POST':
-        pin_input = request.form.get('pin', '').strip()
-        key_input = request.form.get('admin_key', '').strip()
-        if ADMIN_PIN and ADMIN_KEY and pin_input == ADMIN_PIN and key_input == ADMIN_KEY:
+        if ADMIN_PIN and ADMIN_KEY and request.form.get('pin', '').strip() == ADMIN_PIN and request.form.get('admin_key', '').strip() == ADMIN_KEY:
             session['admin_pin_ok'] = True
-            flash("Verifikasi Admin berhasil. Selamat datang di Panel Admin.")
             return redirect(url_for('admin_panel'))
         flash("PIN Admin atau Admin Key salah.")
 
     html = '''
-    <div style="max-width:430px; margin:48px auto;" class="card">
+    <div style="max-width:420px; margin:40px auto;" class="card">
         <span class="badge">KEAMANAN ADMIN</span>
-        <h2 style="font-size:1.45rem; font-weight:800; margin-bottom:6px; color:var(--navy);">Verifikasi Akses Admin</h2>
-        <p style="font-size:0.88rem; color:var(--text-muted); margin-bottom:20px;">Masukkan PIN Admin dan Admin Key untuk mengakses Panel Kontrol.</p>
+        <h2 style="font-size:1.4rem; font-weight:800; margin-bottom:14px; color:var(--navy);">Verifikasi Akses Admin</h2>
         <form method="POST">
-            <div class="form-group">
-                <label>Kode PIN Admin</label>
-                <input type="password" name="pin" autocomplete="one-time-code" required>
-            </div>
-            <div class="form-group">
-                <label>Admin Key</label>
-                <input type="password" name="admin_key" required>
-            </div>
-            <button type="submit" class="btn btn-primary" style="width:100%; justify-content:center; padding:12px;">Buka Panel Admin</button>
+            <div class="form-group"><label>Kode PIN Admin</label><input type="password" name="pin" autocomplete="one-time-code" required></div>
+            <div class="form-group"><label>Admin Key</label><input type="password" name="admin_key" required></div>
+            <button type="submit" class="btn btn-primary" style="width:100%; justify-content:center; padding:11px;">Buka Panel Admin</button>
         </form>
     </div>
     '''
@@ -1899,9 +1614,8 @@ def checkout():
     if not session.get('user_id'):
         flash("Silakan masuk atau daftar akun terlebih dahulu sebelum membeli.")
         return redirect(url_for('login'))
-
     if is_rate_limited(f"checkout:{session['user_id']}", limit=10, window_sec=60):
-        flash("Terlalu banyak checkout dalam 1 menit. Tunggu sebentar.")
+        flash("Terlalu banyak checkout dalam 1 menit.")
         return redirect(url_for('index'))
 
     variant = request.form.get('variant')
@@ -1918,23 +1632,17 @@ def checkout():
         conn.close()
         return redirect(url_for('index'))
 
-    cur.execute(
-        "SELECT id FROM stock_files WHERE variant = %s AND status = 'AVAILABLE' ORDER BY id ASC LIMIT %s FOR UPDATE",
-        (variant, qty)
-    )
+    cur.execute("SELECT id FROM stock_files WHERE variant = %s AND status = 'AVAILABLE' ORDER BY id ASC LIMIT %s FOR UPDATE", (variant, qty))
     selected_rows = cur.fetchall()
     if len(selected_rows) < qty:
         cur.close()
         conn.close()
-        flash(f"Maaf, stok tersisa hanya {len(selected_rows)} file.")
+        flash(f"Stok tersisa hanya {len(selected_rows)} file.")
         return redirect(url_for('index'))
 
     invoice = generate_psn_code(cur)
     selected_ids = [r['id'] for r in selected_rows]
-    cur.execute(
-        "UPDATE stock_files SET status = 'RESERVED', reserved_invoice = %s WHERE id = ANY(%s)",
-        (invoice, selected_ids)
-    )
+    cur.execute("UPDATE stock_files SET status = 'RESERVED', reserved_invoice = %s WHERE id = ANY(%s)", (invoice, selected_ids))
 
     base_total = variants[variant]['price'] * qty
     unique_code = random.randint(101, 999)
@@ -1948,8 +1656,6 @@ def checkout():
     conn.commit()
     cur.close()
     conn.close()
-
-    flash(f"Stok berhasil dikunci untuk invoice {invoice}! Silakan bayar dan upload bukti transfer.")
     return redirect(url_for('order_detail', invoice=invoice))
 
 @app.route('/order/<invoice>', methods=['GET', 'POST'])
@@ -1969,42 +1675,37 @@ def order_detail(invoice):
 
     if request.method == 'POST' and 'proof' in request.files:
         file = request.files['proof']
-        allowed_exts = {'.png', '.jpg', '.jpeg', '.webp'}
         if file and file.filename:
             ext = os.path.splitext(file.filename)[1].lower()
-            if ext not in allowed_exts:
+            if ext not in {'.png', '.jpg', '.jpeg', '.webp'}:
                 cur.close()
                 conn.close()
-                flash("Format bukti harus berupa gambar (.png, .jpg, .jpeg, .webp).")
+                flash("Format bukti harus gambar (.png, .jpg, .jpeg, .webp).")
                 return redirect(url_for('order_detail', invoice=invoice))
             filename = secure_filename(f"{invoice}_bukti{ext}")
             proof_bytes = file.read()
-            proof_mime = file.mimetype or 'image/png'
             cur.execute(
                 "UPDATE orders SET proof_file = %s, proof_data = %s, proof_mime = %s, status = 'VERIFYING' WHERE invoice = %s",
-                (filename, bytes(proof_bytes), proof_mime, invoice)
+                (filename, bytes(proof_bytes), file.mimetype or 'image/png', invoice)
             )
             conn.commit()
             cur.close()
             conn.close()
-            flash("Payment success! Mohon tunggu, admin sedang melakukan pengecekan payment.")
+            flash("Bukti terkirim! Menunggu pengecekan admin.")
             return redirect(url_for('order_detail', invoice=invoice))
 
     cur.close()
     conn.close()
     qris_exists = os.path.exists(os.path.join(STATIC_DIR, 'qris.png'))
     qris_paid_overlay = bool(order['proof_file'] or order['status'] in ('VERIFYING', 'APPROVED'))
-    variant_info = variants.get(order['variant'], {
-        'name': order['variant'],
-        'lines': 'File (.txt)'
-    })
+    variant_info = variants.get(order['variant'], {'name': order['variant'], 'lines': 'File (.txt)'})
 
     html = '''
-    <div style="max-width:760px; margin:0 auto;" class="card">
-        <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1.5px solid rgba(125, 211, 252, 0.22); padding-bottom:16px; margin-bottom:20px;">
+    <div style="max-width:740px; margin:0 auto;" class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1.5px solid rgba(125, 211, 252, 0.22); padding-bottom:14px; margin-bottom:18px;">
             <div>
-                <span style="font-size:0.8rem; font-weight:700; color:var(--text-muted);">INVOICE RESMI NONTRUESTOCK</span>
-                <h2 style="font-size:1.5rem; font-weight:800; color:var(--navy);">{{ order.invoice }}</h2>
+                <span style="font-size:0.78rem; font-weight:700; color:var(--text-muted);">INVOICE RESMI NONTRUESTOCK</span>
+                <h2 style="font-size:1.45rem; font-weight:800; color:var(--navy);">{{ order.invoice }}</h2>
             </div>
             <span class="status-pill st-{{ order.status }}" id="orderStatusPill">{{ order.status }}</span>
         </div>
@@ -2012,49 +1713,37 @@ def order_detail(invoice):
         <div id="rtApprovedBoxWrap">
             {% if order.status == 'APPROVED' %}
             <div class="approved-notif-box">
-                <div class="approved-notif-title">✅ Notifikasi: Pesanan Telah Di-Approve — File TXT Siap Di Unduh</div>
-                <div class="approved-notif-sub">Pembayaran untuk invoice <b>{{ order.invoice }}</b> sudah disetujui admin. File <b>{{ order.delivery_txt }}</b> siap diunduh sekarang.</div>
+                <div class="approved-notif-title">✅ Pesanan Telah Di-Approve — File TXT Siap Di Unduh</div>
+                <div class="approved-notif-sub">File <b>{{ order.delivery_txt }}</b> untuk invoice <b>{{ order.invoice }}</b> sudah siap diunduh.</div>
                 <div style="display:flex; gap:10px; flex-wrap:wrap;" class="no-print">
-                    <a href="/download/{{ order.invoice }}" class="btn btn-success" style="padding:11px 20px; font-size:0.95rem;">⬇ Download {{ order.delivery_txt }}</a>
+                    <a href="/download/{{ order.invoice }}" class="btn btn-success">⬇ Download {{ order.delivery_txt }}</a>
                     <a href="/refund" class="btn btn-outline">Reffund saldo</a>
                     <a href="/cs-chat" class="btn btn-outline">💬 Kontak CS / Chat</a>
-                    <button onclick="window.print()" class="btn btn-primary">🖨 Cetak / Simpan Struk PDF</button>
+                    <button onclick="window.print()" class="btn btn-primary">🖨 Cetak Struk</button>
                 </div>
             </div>
             {% endif %}
         </div>
 
-        <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap:20px; margin-bottom:20px;">
-            <div style="background:var(--blue-soft); padding:18px; border-radius:14px; border:1px solid rgba(125, 211, 252, 0.24);">
-                <div style="font-size:0.8rem; font-weight:700; color:#7dd3fc;">RINCIAN PRODUK</div>
-                <div style="font-weight:800; font-size:1.1rem; margin-top:4px; color:#ffffff;">{{ variant_info.name }}</div>
-                <div style="font-size:0.88rem; color:var(--text-muted);">{{ variant_info.lines }}</div>
+        <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap:18px; margin-bottom:18px;">
+            <div style="background:var(--blue-soft); padding:16px; border-radius:14px; border:1px solid rgba(125, 211, 252, 0.24);">
+                <div style="font-size:0.78rem; font-weight:700; color:#7dd3fc;">RINCIAN PRODUK</div>
+                <div style="font-weight:800; font-size:1.08rem; margin-top:4px; color:#ffffff;">{{ variant_info.name }}</div>
+                <div style="font-size:0.86rem; color:var(--text-muted);">{{ variant_info.lines }}</div>
                 <hr style="border:none; border-top:1px dashed rgba(125, 211, 252, 0.28); margin:12px 0;">
-                <div style="display:flex; justify-content:space-between; font-size:0.9rem;">
-                    <span>Jumlah ({{ order.qty }} file):</span>
-                    <b>{{ order.base_total | rp }}</b>
-                </div>
-                <div style="display:flex; justify-content:space-between; font-size:0.9rem; color:var(--cyan);">
-                    <span>Kode Unik Mutasi:</span>
-                    <b>+ Rp {{ order.unique_code }}</b>
-                </div>
-                <div style="display:flex; justify-content:space-between; font-size:1.15rem; margin-top:10px; color:#ffffff;">
-                    <span><b>TOTAL TRANSFER:</b></span>
-                    <b style="color:#38bdf8;">{{ order.final_total | rp }}</b>
-                </div>
+                <div style="display:flex; justify-content:space-between; font-size:0.88rem;"><span>Jumlah ({{ order.qty }} file):</span><b>{{ order.base_total | rp }}</b></div>
+                <div style="display:flex; justify-content:space-between; font-size:0.88rem; color:var(--cyan);"><span>Kode Unik:</span><b>+ Rp {{ order.unique_code }}</b></div>
+                <div style="display:flex; justify-content:space-between; font-size:1.12rem; margin-top:10px; color:#ffffff;"><span><b>TOTAL TRANSFER:</b></span><b style="color:#38bdf8;">{{ order.final_total | rp }}</b></div>
             </div>
 
-            <div style="text-align:center; background:var(--blue-soft); padding:18px; border-radius:14px; border:1px solid rgba(125, 211, 252, 0.24);">
-                <div style="font-size:0.85rem; font-weight:800; margin-bottom:10px; color:#ffffff;">SCAN QRIS PEMBAYARAN</div>
+            <div style="text-align:center; background:var(--blue-soft); padding:16px; border-radius:14px; border:1px solid rgba(125, 211, 252, 0.24);">
+                <div style="font-size:0.83rem; font-weight:800; margin-bottom:10px; color:#ffffff;">SCAN QRIS PEMBAYARAN</div>
                 <div class="qris-stage" id="qrisStageBox">
                     {% if qris_exists %}
-                        <img src="/static/qris.png" alt="QRIS" style="width:100%; max-width:220px; display:block; border-radius:10px; border:1px solid rgba(125, 211, 252, 0.35);">
+                        <img src="/static/qris.png" alt="QRIS" style="width:100%; max-width:220px; display:block; border-radius:10px;">
                     {% else %}
-                        <div style="padding:32px 12px; background:rgba(239, 68, 68, 0.18); border:1px solid rgba(252, 165, 165, 0.35); color:#fecaca; border-radius:10px; font-size:0.82rem;">
-                            File <b>static/qris.png</b> belum dimasukkan oleh Admin.
-                        </div>
+                        <div style="padding:28px 12px; background:rgba(239, 68, 68, 0.18); color:#fecaca; border-radius:10px; font-size:0.8rem;">File <b>static/qris.png</b> belum tersedia.</div>
                     {% endif %}
-
                     {% if qris_paid_overlay %}
                     <div class="qris-paid-overlay" id="qrisPaidOverlay">
                         <div class="qris-paid-badge">QRIS DIBAYARKAN</div>
@@ -2062,8 +1751,7 @@ def order_detail(invoice):
                     </div>
                     {% endif %}
                 </div>
-                <p style="font-size:0.78rem; color:var(--text-muted); margin-top:8px;">Transfer persis hingga 3 digit terakhir: <b style="color:#e2e8f0;">{{ order.final_total | rp }}</b></p>
-
+                <p style="font-size:0.78rem; color:var(--text-muted); margin-top:8px;">Nominal: <b style="color:#e2e8f0;">{{ order.final_total | rp }}</b></p>
                 <div class="cara-bayar-box">
                     <div class="cara-bayar-title">Cara bayar</div>
                     <ul class="cara-bayar-list">
@@ -2085,7 +1773,7 @@ def order_detail(invoice):
                     <input type="file" name="proof" accept="image/*" required style="flex:1; min-width:200px; padding:8px 12px;">
                     <button type="submit" class="btn btn-primary">Kirim Bukti</button>
                 </form>
-                <p id="rtProofNote" style="font-size:0.8rem; color:#6ee7b7; margin-top:8px; font-weight:600; {% if not order.proof_file %}display:none;{% endif %}">
+                <p id="rtProofNote" style="font-size:0.79rem; color:#6ee7b7; margin-top:8px; font-weight:600; {% if not order.proof_file %}display:none;{% endif %}">
                     ✓ Bukti terkirim (<span id="rtProofName">{{ order.proof_file or '' }}</span>). Jika tidak di approve dalam 1x24 jam, uang akan sepenuhnya kembali. buka menu kontak cs atau reffund saldo jika hal ini terjadi
                 </p>
             </div>
@@ -2123,24 +1811,26 @@ def order_detail(invoice):
             }
 
             function renderApprovedCard(data) {
-                if (!approvedWrap) return;
+                if (!approvedWrap || approvedWrap.dataset.rendered === '1') return;
+                approvedWrap.dataset.rendered = '1';
                 const txtName = esc(data.delivery_txt || (invoiceCode + '.txt'));
                 const dlUrl = esc(data.download_url || ('/download/' + invoiceCode));
                 approvedWrap.innerHTML = `
                     <div class="approved-notif-box">
-                        <div class="approved-notif-title">✅ Notifikasi: Pesanan Telah Di-Approve — File TXT Siap Di Unduh</div>
-                        <div class="approved-notif-sub">Pembayaran untuk invoice <b>${esc(invoiceCode)}</b> sudah disetujui admin. File <b>${txtName}</b> siap diunduh sekarang.</div>
+                        <div class="approved-notif-title">✅ Pesanan Telah Di-Approve — File TXT Siap Di Unduh</div>
+                        <div class="approved-notif-sub">File <b>${txtName}</b> untuk invoice <b>${esc(invoiceCode)}</b> sudah siap diunduh.</div>
                         <div style="display:flex; gap:10px; flex-wrap:wrap;" class="no-print">
-                            <a href="${dlUrl}" class="btn btn-success" style="padding:11px 20px; font-size:0.95rem;">⬇ Download ${txtName}</a>
+                            <a href="${dlUrl}" class="btn btn-success">⬇ Download ${txtName}</a>
                             <a href="/refund" class="btn btn-outline">Reffund saldo</a>
                             <a href="/cs-chat" class="btn btn-outline">💬 Kontak CS / Chat</a>
-                            <button onclick="window.print()" class="btn btn-primary">🖨 Cetak / Simpan Struk PDF</button>
+                            <button onclick="window.print()" class="btn btn-primary">🖨 Cetak Struk</button>
                         </div>
                     </div>
                 `;
             }
 
             async function pollOrderStatus() {
+                if (document.hidden) return;
                 try {
                     const res = await fetch('/api/order/' + encodeURIComponent(invoiceCode) + '/status', { cache: 'no-store' });
                     if (!res.ok) return;
@@ -2151,52 +1841,38 @@ def order_detail(invoice):
                         pill.textContent = data.status;
                         pill.className = 'status-pill st-' + data.status;
                     }
-
                     if (proofNote && proofName && data.proof_file) {
                         proofName.textContent = data.proof_file;
                         proofNote.style.display = 'block';
                     }
-
                     ensureOverlay(Boolean(data.qris_paid_overlay));
-
                     if (data.status === 'APPROVED') {
                         renderApprovedCard(data);
                         if (uploadWrap) uploadWrap.style.display = 'none';
                     } else if (data.status === 'REJECTED') {
                         if (uploadWrap) uploadWrap.style.display = 'none';
-                    } else {
-                        if (uploadWrap) uploadWrap.style.display = 'block';
                     }
                 } catch (e) {}
             }
 
-            setInterval(pollOrderStatus, 4000);
+            setInterval(pollOrderStatus, 6500);
         })();
     </script>
     '''
-    return render_page(
-        html,
-        order=order,
-        variant_info=variant_info,
-        qris_exists=qris_exists,
-        qris_paid_overlay=qris_paid_overlay
-    )
+    return render_page(html, order=order, variant_info=variant_info, qris_exists=qris_exists, qris_paid_overlay=qris_paid_overlay)
 
 @app.route('/api/order/<invoice>/status')
 def api_order_status(invoice):
     if not session.get('user_id'):
         return jsonify({"error": "unauthorized"}), 401
-
     conn = get_db()
     cur = conn.cursor()
     cur.execute("SELECT invoice, user_id, status, proof_file, delivery_txt FROM orders WHERE invoice = %s", (invoice,))
     order = cur.fetchone()
     cur.close()
     conn.close()
-
     if not order or (order['user_id'] != session['user_id'] and not admin_unlocked()):
         return jsonify({"error": "not_found"}), 404
-
     is_approved = order['status'] == 'APPROVED'
     return jsonify({
         "invoice": order['invoice'],
@@ -2221,9 +1897,7 @@ def download_txt(invoice):
         return "Akses ditolak atau pesanan belum di-ACC.", 403
     if order['user_id'] != session['user_id'] and not admin_unlocked():
         return "Akses ditolak.", 403
-
-    buf = io.BytesIO(order['delivery_content'].encode('utf-8'))
-    return send_file(buf, as_attachment=True, download_name=order['delivery_txt'], mimetype='text/plain')
+    return send_file(io.BytesIO(order['delivery_content'].encode('utf-8')), as_attachment=True, download_name=order['delivery_txt'], mimetype='text/plain')
 
 @app.route('/dashboard')
 def dashboard():
@@ -2238,19 +1912,10 @@ def dashboard():
     conn.close()
 
     html = '''
-    <h2 class="section-heading" style="font-size:1.5rem; margin-bottom:16px;">Pesanan Saya</h2>
+    <h2 class="section-heading" style="font-size:1.45rem; margin-bottom:14px;">Pesanan Saya</h2>
     <div class="table-wrap">
         <table>
-            <thead>
-                <tr>
-                    <th>Invoice</th>
-                    <th>Varian</th>
-                    <th>Jumlah</th>
-                    <th>Total Bayar</th>
-                    <th>Status</th>
-                    <th>Aksi</th>
-                </tr>
-            </thead>
+            <thead><tr><th>Invoice</th><th>Varian</th><th>Jumlah</th><th>Total Bayar</th><th>Status</th><th>Aksi</th></tr></thead>
             <tbody>
                 {% for o in orders %}
                 <tr>
@@ -2259,10 +1924,10 @@ def dashboard():
                     <td>{{ o.qty }} File</td>
                     <td><b>{{ o.final_total | rp }}</b></td>
                     <td><span class="status-pill st-{{ o.status }}">{{ o.status }}</span></td>
-                    <td><a href="/order/{{ o.invoice }}" class="btn btn-primary" style="padding:6px 12px; font-size:0.82rem;">Buka Detail</a></td>
+                    <td><a href="/order/{{ o.invoice }}" class="btn btn-primary" style="padding:6px 12px; font-size:0.8rem;">Buka Detail</a></td>
                 </tr>
                 {% else %}
-                <tr><td colspan="6" style="text-align:center; padding:30px; color:var(--text-muted);">Belum ada transaksi.</td></tr>
+                <tr><td colspan="6" style="text-align:center; padding:26px; color:var(--text-muted);">Belum ada transaksi.</td></tr>
                 {% endfor %}
             </tbody>
         </table>
@@ -2283,33 +1948,20 @@ def admin_panel():
     stocks = get_stock_counts(cur, variants)
     total_stock = sum(stocks.values())
 
-    cur.execute('''
-        SELECT id, variant, filename, status, reserved_invoice, created_at
-        FROM stock_files
-        WHERE status = 'AVAILABLE'
-        ORDER BY id DESC
-        LIMIT 150
-    ''')
+    cur.execute("SELECT id, variant, filename, status, reserved_invoice, created_at FROM stock_files WHERE status = 'AVAILABLE' ORDER BY id DESC LIMIT 100")
     available_stock_files = cur.fetchall()
-
-    cur.execute("SELECT id, invoice, user_id, username, whatsapp, variant, qty, base_total, unique_code, final_total, status, proof_file, delivery_txt, created_at FROM orders ORDER BY id DESC")
+    cur.execute("SELECT id, invoice, user_id, username, whatsapp, variant, qty, base_total, unique_code, final_total, status, proof_file, delivery_txt, created_at FROM orders ORDER BY id DESC LIMIT 100")
     orders = cur.fetchall()
-
-    cur.execute("SELECT * FROM users ORDER BY id DESC")
+    cur.execute("SELECT * FROM users ORDER BY id DESC LIMIT 100")
     users = cur.fetchall()
-
     cur.execute("SELECT * FROM password_logs ORDER BY id DESC LIMIT 50")
     pw_logs = cur.fetchall()
-
     cur.execute("SELECT * FROM bug_reports ORDER BY id DESC LIMIT 50")
     bugs = cur.fetchall()
-
     cur.execute("SELECT id, user_id, username, invoice, amount, payment_number, qris_file, reason, status, created_at, reviewed_at FROM refund_requests ORDER BY id DESC LIMIT 50")
     refunds = cur.fetchall()
-
-    cur.execute("SELECT * FROM cs_tickets ORDER BY id DESC LIMIT 80")
+    cur.execute("SELECT * FROM cs_tickets ORDER BY id DESC LIMIT 60")
     cs_tickets = cur.fetchall()
-
     cur.execute("SELECT COALESCE(SUM(final_total), 0) AS total FROM orders WHERE status = 'APPROVED'")
     revenue_row = cur.fetchone()
     cur.close()
@@ -2321,35 +1973,23 @@ def admin_panel():
     variants_json = json.dumps(variants)
 
     html = '''
-    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:16px;">
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
         <div>
-            <h2 class="section-heading" style="font-size:1.55rem; margin-bottom:0;">Panel Kontrol Admin — NONTRUESTOCK</h2>
-            <span class="section-sub">Kelola harga, kotak varian stok, file .txt, dan pusat data pesanan</span>
+            <h2 class="section-heading" style="font-size:1.5rem; margin-bottom:0;">Panel Kontrol Admin — NONTRUESTOCK</h2>
+            <span class="section-sub">Kelola pesanan, stok, dan pengaturan varian secara praktis</span>
         </div>
-        <span style="font-size:0.8rem; color:#6ee7b7; font-weight:700;">● Real-Time Sync Aktif</span>
+        <span style="font-size:0.78rem; color:#6ee7b7; font-weight:700;">● Real-Time Sync</span>
     </div>
 
     <div class="grid-4" id="adminStatsGrid">
-        <div class="stat-card">
-            <div class="stat-label">Pengguna</div>
-            <div class="stat-val" id="statTotalUsers">{{ total_users }} User</div>
-        </div>
-        <div class="stat-card">
-            <div class="stat-label">Pesanan</div>
-            <div class="stat-val" id="statTotalOrders">{{ total_orders }} Order</div>
-        </div>
-        <div class="stat-card">
-            <div class="stat-label">Omzet ACC</div>
-            <div class="stat-val" id="statTotalRevenue" style="color:#38bdf8;">{{ total_revenue | rp }}</div>
-        </div>
-        <div class="stat-card">
-            <div class="stat-label">Stok Aktif</div>
-            <div class="stat-val" id="statTotalStock" style="color:#7dd3fc;">{{ total_stock }} File</div>
-        </div>
+        <div class="stat-card"><div class="stat-label">Pengguna</div><div class="stat-val" id="statTotalUsers">{{ total_users }} User</div></div>
+        <div class="stat-card"><div class="stat-label">Pesanan</div><div class="stat-val" id="statTotalOrders">{{ total_orders }} Order</div></div>
+        <div class="stat-card"><div class="stat-label">Omzet ACC</div><div class="stat-val" id="statTotalRevenue" style="color:#38bdf8;">{{ total_revenue | rp }}</div></div>
+        <div class="stat-card"><div class="stat-label">Stok Aktif</div><div class="stat-val" id="statTotalStock" style="color:#7dd3fc;">{{ total_stock }} File</div></div>
     </div>
 
-    <div class="card" style="margin-bottom:20px;">
-        <h3 style="font-size:1.1rem; font-weight:800; margin-bottom:12px; color:#ffffff;">📋 Menu Data Admin</h3>
+    <div class="card" style="margin-bottom:18px;">
+        <h3 style="font-size:1.08rem; font-weight:800; margin-bottom:10px; color:#ffffff;">📋 Menu Data Admin</h3>
         <div class="admin-menu-list" id="adminMenuList">
             <button type="button" class="admin-menu-btn active" data-target="panel-orders" id="tabBtnOrders">💳 Verifikasi Pesanan &amp; Pembayaran ({{ total_orders }})</button>
             <button type="button" class="admin-menu-btn" data-target="panel-cs" id="tabBtnCs">💬 Kontak CS / Chat ({{ cs_tickets|length }})</button>
@@ -2362,47 +2002,29 @@ def admin_panel():
         <div id="panel-orders" class="admin-section-panel active">
             <div class="table-wrap" style="margin-bottom:0;">
                 <table>
-                    <thead>
-                        <tr>
-                            <th>Invoice</th>
-                            <th>Pembeli</th>
-                            <th>Varian &amp; Qty</th>
-                            <th>Total Bayar</th>
-                            <th>Bukti</th>
-                            <th>Status</th>
-                            <th>Aksi</th>
-                        </tr>
-                    </thead>
+                    <thead><tr><th>Invoice</th><th>Pembeli</th><th>Varian</th><th>Total</th><th>Bukti</th><th>Status</th><th>Aksi</th></tr></thead>
                     <tbody id="adminOrdersBody">
                         {% for o in orders %}
                         <tr>
                             <td><b>{{ o.invoice }}</b><br><small style="color:var(--text-muted);">{{ o.created_at }}</small></td>
                             <td><b>{{ o.username }}</b><br><small style="color:#6ee7b7;">{{ o.whatsapp }}</small></td>
-                            <td>{{ variants[o.variant].name if o.variant in variants else o.variant }}<br><b>{{ o.qty }} File</b></td>
-                            <td><b style="color:#38bdf8;">{{ o.final_total | rp }}</b><br><small style="color:var(--text-muted);">Kode: {{ o.unique_code }}</small></td>
-                            <td>
-                                {% if o.proof_file %}
-                                    <a href="/proof/{{ o.invoice }}" target="_blank" class="btn btn-outline" style="padding:5px 10px; font-size:0.78rem;">Bukti</a>
-                                {% else %}
-                                    <span style="color:var(--text-muted); font-size:0.78rem;">-</span>
-                                {% endif %}
-                            </td>
+                            <td>{{ variants[o.variant].name if o.variant in variants else o.variant }} ({{ o.qty }})</td>
+                            <td><b style="color:#38bdf8;">{{ o.final_total | rp }}</b></td>
+                            <td>{% if o.proof_file %}<a href="/proof/{{ o.invoice }}" target="_blank" class="btn btn-outline" style="padding:4px 9px; font-size:0.76rem;">Bukti</a>{% else %}<span style="color:var(--text-muted); font-size:0.78rem;">-</span>{% endif %}</td>
                             <td><span class="status-pill st-{{ o.status }}">{{ o.status }}</span></td>
                             <td>
                                 {% if o.status in ['PENDING', 'VERIFYING'] %}
-                                    <div style="display:flex; gap:6px;">
-                                        <a href="/admin/approve/{{ o.invoice }}" class="btn btn-success" style="padding:5px 10px; font-size:0.78rem;">ACC</a>
-                                        <a href="/admin/reject/{{ o.invoice }}" class="btn btn-danger" style="padding:5px 10px; font-size:0.78rem;" onclick="return confirm('Tolak pesanan dan kembalikan stok?')">Tolak</a>
+                                    <div style="display:flex; gap:5px;">
+                                        <a href="/admin/approve/{{ o.invoice }}" class="btn btn-success" style="padding:4px 9px; font-size:0.76rem;">ACC</a>
+                                        <a href="/admin/reject/{{ o.invoice }}" class="btn btn-danger" style="padding:4px 9px; font-size:0.76rem;" onclick="return confirm('Tolak pesanan?')">Tolak</a>
                                     </div>
                                 {% elif o.status == 'APPROVED' %}
-                                    <a href="/order/{{ o.invoice }}" class="btn btn-primary" style="padding:5px 10px; font-size:0.78rem;">TXT</a>
-                                {% else %}
-                                    -
-                                {% endif %}
+                                    <a href="/order/{{ o.invoice }}" class="btn btn-primary" style="padding:4px 9px; font-size:0.76rem;">TXT</a>
+                                {% else %}-{% endif %}
                             </td>
                         </tr>
                         {% else %}
-                        <tr><td colspan="7" style="text-align:center; padding:24px; color:var(--text-muted);">Belum ada pesanan masuk.</td></tr>
+                        <tr><td colspan="7" style="text-align:center; padding:22px; color:var(--text-muted);">Belum ada pesanan masuk.</td></tr>
                         {% endfor %}
                     </tbody>
                 </table>
@@ -2412,31 +2034,23 @@ def admin_panel():
         <div id="panel-cs" class="admin-section-panel">
             <div class="table-wrap" style="margin-bottom:0;">
                 <table>
-                    <thead>
-                        <tr>
-                            <th>Pengguna</th>
-                            <th>Invoice</th>
-                            <th>Alasan</th>
-                            <th>Balasan Admin</th>
-                            <th>Status</th>
-                        </tr>
-                    </thead>
+                    <thead><tr><th>Pengguna</th><th>Invoice</th><th>Alasan</th><th>Balasan Admin</th><th>Status</th></tr></thead>
                     <tbody id="adminCsBody">
                         {% for t in cs_tickets %}
                         <tr>
                             <td><b>{{ t.username }}</b><br><small style="color:var(--text-muted);">{{ t.created_at }}</small></td>
                             <td><b>{{ t.invoice }}</b></td>
                             <td>{{ t.reason }}</td>
-                            <td style="min-width:250px;">
-                                <form action="/admin/cs/reply/{{ t.id }}" method="POST" style="display:flex; flex-direction:column; gap:6px;">
-                                    <input type="text" name="admin_reply" value="{{ t.admin_reply or '' }}" placeholder="Tulis balasan..." required style="padding:7px 10px; font-size:0.82rem;">
-                                    <button type="submit" class="btn btn-primary" style="padding:5px 10px; font-size:0.76rem; width:fit-content;">Balas</button>
+                            <td style="min-width:240px;">
+                                <form action="/admin/cs/reply/{{ t.id }}" method="POST" style="display:flex; gap:6px;">
+                                    <input type="text" name="admin_reply" value="{{ t.admin_reply or '' }}" placeholder="Tulis balasan..." required style="padding:6px 9px; font-size:0.8rem;">
+                                    <button type="submit" class="btn btn-primary" style="padding:5px 10px; font-size:0.76rem;">Balas</button>
                                 </form>
                             </td>
                             <td><span class="status-pill st-{{ t.status }}">{{ t.status }}</span></td>
                         </tr>
                         {% else %}
-                        <tr><td colspan="5" style="text-align:center; padding:24px; color:var(--text-muted);">Belum ada pesan CS masuk.</td></tr>
+                        <tr><td colspan="5" style="text-align:center; padding:22px; color:var(--text-muted);">Belum ada pesan CS.</td></tr>
                         {% endfor %}
                     </tbody>
                 </table>
@@ -2446,18 +2060,7 @@ def admin_panel():
         <div id="panel-refund" class="admin-section-panel">
             <div class="table-wrap" style="margin-bottom:0;">
                 <table>
-                    <thead>
-                        <tr>
-                            <th>Pengguna</th>
-                            <th>Invoice</th>
-                            <th>Nominal</th>
-                            <th>Payment</th>
-                            <th>QRIS</th>
-                            <th>Alasan</th>
-                            <th>Status</th>
-                            <th>Aksi</th>
-                        </tr>
-                    </thead>
+                    <thead><tr><th>Pengguna</th><th>Invoice</th><th>Nominal</th><th>Payment</th><th>QRIS</th><th>Alasan</th><th>Status</th><th>Aksi</th></tr></thead>
                     <tbody id="adminRefundBody">
                         {% for rf in refunds %}
                         <tr>
@@ -2465,28 +2068,20 @@ def admin_panel():
                             <td><b>{{ rf.invoice }}</b></td>
                             <td><b style="color:#38bdf8;">{{ rf.amount | rp }}</b></td>
                             <td><code class="pass-box">{{ rf.payment_number or '-' }}</code></td>
-                            <td>
-                                {% if rf.qris_file %}
-                                    <a href="/refund-qris/{{ rf.id }}" target="_blank" class="btn btn-outline" style="padding:5px 10px; font-size:0.78rem;">QRIS</a>
-                                {% else %}
-                                    <span style="color:var(--text-muted); font-size:0.78rem;">-</span>
-                                {% endif %}
-                            </td>
+                            <td>{% if rf.qris_file %}<a href="/refund-qris/{{ rf.id }}" target="_blank" class="btn btn-outline" style="padding:4px 9px; font-size:0.76rem;">QRIS</a>{% else %}-{% endif %}</td>
                             <td>{{ rf.reason }}</td>
                             <td><span class="status-pill st-{{ rf.status }}">{{ rf.status }}</span></td>
                             <td>
                                 {% if rf.status == 'PENDING' %}
-                                    <div style="display:flex; gap:6px;">
-                                        <a href="/admin/refund/{{ rf.id }}/approve" class="btn btn-success" style="padding:5px 10px; font-size:0.78rem;">ACC</a>
-                                        <a href="/admin/refund/{{ rf.id }}/reject" class="btn btn-danger" style="padding:5px 10px; font-size:0.78rem;">Tolak</a>
+                                    <div style="display:flex; gap:5px;">
+                                        <a href="/admin/refund/{{ rf.id }}/approve" class="btn btn-success" style="padding:4px 9px; font-size:0.76rem;">ACC</a>
+                                        <a href="/admin/refund/{{ rf.id }}/reject" class="btn btn-danger" style="padding:4px 9px; font-size:0.76rem;">Tolak</a>
                                     </div>
-                                {% else %}
-                                    <small style="color:var(--text-muted);">{{ rf.reviewed_at or '-' }}</small>
-                                {% endif %}
+                                {% else %}<small style="color:var(--text-muted);">{{ rf.reviewed_at or '-' }}</small>{% endif %}
                             </td>
                         </tr>
                         {% else %}
-                        <tr><td colspan="8" style="text-align:center; padding:24px; color:var(--text-muted);">Belum ada pengajuan reffund.</td></tr>
+                        <tr><td colspan="8" style="text-align:center; padding:22px; color:var(--text-muted);">Belum ada pengajuan reffund.</td></tr>
                         {% endfor %}
                     </tbody>
                 </table>
@@ -2496,14 +2091,7 @@ def admin_panel():
         <div id="panel-pw" class="admin-section-panel">
             <div class="table-wrap" style="margin-bottom:0;">
                 <table>
-                    <thead>
-                        <tr>
-                            <th>Username</th>
-                            <th>Password Lama</th>
-                            <th>Password Baru</th>
-                            <th>Waktu</th>
-                        </tr>
-                    </thead>
+                    <thead><tr><th>Username</th><th>Password Lama</th><th>Password Baru</th><th>Waktu</th></tr></thead>
                     <tbody id="adminPwBody">
                         {% for p in pw_logs %}
                         <tr>
@@ -2513,7 +2101,7 @@ def admin_panel():
                             <td><small style="color:var(--text-muted);">{{ p.changed_at }}</small></td>
                         </tr>
                         {% else %}
-                        <tr><td colspan="4" style="text-align:center; padding:24px; color:var(--text-muted);">Belum ada log ganti password.</td></tr>
+                        <tr><td colspan="4" style="text-align:center; padding:22px; color:var(--text-muted);">Belum ada log password.</td></tr>
                         {% endfor %}
                     </tbody>
                 </table>
@@ -2523,14 +2111,7 @@ def admin_panel():
         <div id="panel-bug" class="admin-section-panel">
             <div class="table-wrap" style="margin-bottom:0;">
                 <table>
-                    <thead>
-                        <tr>
-                            <th>Pelapor</th>
-                            <th>Halaman</th>
-                            <th>Deskripsi</th>
-                            <th>Waktu</th>
-                        </tr>
-                    </thead>
+                    <thead><tr><th>Pelapor</th><th>Halaman</th><th>Deskripsi</th><th>Waktu</th></tr></thead>
                     <tbody id="adminBugBody">
                         {% for b in bugs %}
                         <tr>
@@ -2540,7 +2121,7 @@ def admin_panel():
                             <td><small style="color:var(--text-muted);">{{ b.created_at }}</small></td>
                         </tr>
                         {% else %}
-                        <tr><td colspan="4" style="text-align:center; padding:24px; color:var(--text-muted);">Belum ada laporan bug.</td></tr>
+                        <tr><td colspan="4" style="text-align:center; padding:22px; color:var(--text-muted);">Belum ada laporan bug.</td></tr>
                         {% endfor %}
                     </tbody>
                 </table>
@@ -2550,15 +2131,7 @@ def admin_panel():
         <div id="panel-users" class="admin-section-panel">
             <div class="table-wrap" style="margin-bottom:0;">
                 <table>
-                    <thead>
-                        <tr>
-                            <th>ID</th>
-                            <th>Username</th>
-                            <th>Password</th>
-                            <th>WhatsApp</th>
-                            <th>Role</th>
-                        </tr>
-                    </thead>
+                    <thead><tr><th>ID</th><th>Username</th><th>Password</th><th>WhatsApp</th><th>Role</th></tr></thead>
                     <tbody id="adminUsersBody">
                         {% for u in users %}
                         <tr>
@@ -2566,16 +2139,10 @@ def admin_panel():
                             <td><b>{{ u.username }}</b></td>
                             <td><code class="pass-box">{{ u.password }}</code></td>
                             <td>{{ u.whatsapp }}</td>
-                            <td>
-                                {% if u.is_admin %}
-                                    <span class="status-pill st-APPROVED">ADMIN</span>
-                                {% else %}
-                                    <span class="status-pill st-VERIFYING">BUYER</span>
-                                {% endif %}
-                            </td>
+                            <td>{% if u.is_admin %}<span class="status-pill st-APPROVED">ADMIN</span>{% else %}<span class="status-pill st-VERIFYING">BUYER</span>{% endif %}</td>
                         </tr>
                         {% else %}
-                        <tr><td colspan="5" style="text-align:center; padding:24px;">Belum ada pengguna.</td></tr>
+                        <tr><td colspan="5" style="text-align:center; padding:22px;">Belum ada pengguna.</td></tr>
                         {% endfor %}
                     </tbody>
                 </table>
@@ -2583,79 +2150,46 @@ def admin_panel():
         </div>
     </div>
 
-    <div class="card" style="margin-bottom:20px;">
-        <h3 style="font-size:1.1rem; font-weight:800; margin-bottom:12px; color:#ffffff;">🎨 Harga, Teks Stok &amp; Kotak Varian</h3>
+    <div class="card" style="margin-bottom:18px;">
+        <h3 style="font-size:1.08rem; font-weight:800; margin-bottom:12px; color:#ffffff;">🎨 Harga, Teks Stok &amp; Kotak Varian</h3>
         <div class="config-grid">
             <div class="config-box">
-                <div style="font-size:0.88rem; font-weight:800; color:#7dd3fc; margin-bottom:10px;">Ubah Harga &amp; Teks Stok</div>
+                <div style="font-size:0.86rem; font-weight:800; color:#7dd3fc; margin-bottom:8px;">Ubah Harga &amp; Teks Stok</div>
                 <form action="/admin/variant/update" method="POST">
                     <div class="form-group">
                         <label>Pilih Varian</label>
                         <select name="slug" id="editVariantSelect" required>
-                            {% for k, v in variants.items() %}
-                                <option value="{{ k }}">{{ v.name }} ({{ v.price | rp }})</option>
-                            {% endfor %}
+                            {% for k, v in variants.items() %}<option value="{{ k }}">{{ v.name }} ({{ v.price | rp }})</option>{% endfor %}
                         </select>
                     </div>
-                    <div class="form-group">
-                        <label>Nama Stok</label>
-                        <input type="text" name="name" id="editVariantName" required>
-                    </div>
-                    <div class="form-group">
-                        <label>Badge</label>
-                        <input type="text" name="badge" id="editVariantBadge" required>
-                    </div>
-                    <div class="form-group">
-                        <label>Harga (Rp)</label>
-                        <input type="number" name="price" id="editVariantPrice" min="0" required>
-                    </div>
-                    <div class="form-group">
-                        <label>Teks Baris / File</label>
-                        <input type="text" name="lines_text" id="editVariantLines" required>
-                    </div>
-                    <div class="form-group">
-                        <label>Deskripsi Stok</label>
-                        <textarea name="description" id="editVariantDesc" rows="2" required></textarea>
-                    </div>
+                    <div class="form-group"><label>Nama Stok</label><input type="text" name="name" id="editVariantName" required></div>
+                    <div class="form-group"><label>Badge</label><input type="text" name="badge" id="editVariantBadge" required></div>
+                    <div class="form-group"><label>Harga (Rp)</label><input type="number" name="price" id="editVariantPrice" min="0" required></div>
+                    <div class="form-group"><label>Teks Baris / File</label><input type="text" name="lines_text" id="editVariantLines" required></div>
+                    <div class="form-group"><label>Deskripsi Stok</label><textarea name="description" id="editVariantDesc" rows="2" required></textarea></div>
                     <button type="submit" class="btn btn-primary" style="width:100%; justify-content:center;">Simpan Perubahan</button>
                 </form>
             </div>
-
             <div class="config-box">
-                <div style="font-size:0.88rem; font-weight:800; color:#6ee7b7; margin-bottom:10px;">+ Tambah Kotak Varian Stok</div>
+                <div style="font-size:0.86rem; font-weight:800; color:#6ee7b7; margin-bottom:8px;">+ Tambah Kotak Varian Stok</div>
                 <form action="/admin/variant/add" method="POST">
-                    <div class="form-group">
-                        <label>Nama Kotak Stok</label>
-                        <input type="text" name="name" placeholder="Contoh: Nontrue Super Fresh" required>
-                    </div>
-                    <div class="form-group">
-                        <label>Badge</label>
-                        <input type="text" name="badge" value="NEW STOCK" required>
-                    </div>
-                    <div class="form-group">
-                        <label>Harga per File (Rp)</label>
-                        <input type="number" name="price" min="0" value="5000" required>
-                    </div>
-                    <div class="form-group">
-                        <label>Teks Baris / File</label>
-                        <input type="text" name="lines_text" value="100 Data / File (.txt)" required>
-                    </div>
-                    <div class="form-group">
-                        <label>Deskripsi</label>
-                        <textarea name="description" rows="2" placeholder="Deskripsi stok baru..." required></textarea>
-                    </div>
+                    <div class="form-group"><label>Nama Kotak Stok</label><input type="text" name="name" placeholder="Contoh: Nontrue Super Fresh" required></div>
+                    <div class="form-group"><label>Badge</label><input type="text" name="badge" value="NEW STOCK" required></div>
+                    <div class="form-group"><label>Harga per File (Rp)</label><input type="number" name="price" min="0" value="5000" required></div>
+                    <div class="form-group"><label>Teks Baris / File</label><input type="text" name="lines_text" value="100 Data / File (.txt)" required></div>
+                    <div class="form-group"><label>Deskripsi</label><textarea name="description" rows="2" placeholder="Deskripsi stok baru..." required></textarea></div>
                     <button type="submit" class="btn btn-success" style="width:100%; justify-content:center;">+ Tambah Kotak Stok</button>
                 </form>
             </div>
         </div>
     </div>
 
-    <div class="card" style="margin-bottom:24px;">
-        <h3 style="font-size:1.1rem; font-weight:800; margin-bottom:12px; color:#ffffff;">📦 Tambah &amp; Hapus Stok File (.txt)</h3>
-        <div id="adminStockSummaryList" style="display:flex; gap:10px; margin-bottom:14px; flex-wrap:wrap; align-items:center;">
+    <div class="card" style="margin-bottom:20px;">
+        <h3 style="font-size:1.08rem; font-weight:800; margin-bottom:10px; color:#ffffff;">📦 Tambah &amp; Hapus Stok File (.txt)</h3>
+        <div id="adminStockSummaryList" style="display:flex; gap:8px; margin-bottom:12px; flex-wrap:wrap; align-items:center;">
             {% for k, v in variants.items() %}
-                <div style="background:var(--blue-soft); padding:8px 12px; border-radius:10px; border:1px solid rgba(125, 211, 252, 0.24); display:flex; align-items:center; gap:8px;">
-                    <span style="font-size:0.8rem; color:var(--text-muted);">{{ v.name }}: <b style="color:#38bdf8;">{{ stocks[k] }} File</b></span>
+                <div style="background:var(--blue-soft); padding:7px 11px; border-radius:10px; border:1px solid rgba(125, 211, 252, 0.24); display:flex; align-items:center; gap:8px;">
+                    <span style="font-size:0.79rem; color:var(--text-muted);">{{ v.name }}: <b style="color:#38bdf8;">{{ stocks[k] }} File</b></span>
                     {% if stocks[k] > 0 %}
                     <form action="/admin/stock/clear/{{ k }}" method="POST" style="display:inline;" onsubmit="return confirm('Hapus semua stok tersedia di varian {{ v.name }}?')">
                         <button type="submit" class="btn btn-danger" style="padding:3px 8px; font-size:0.72rem;">Hapus Semua</button>
@@ -2665,34 +2199,19 @@ def admin_panel():
             {% endfor %}
         </div>
 
-        <form action="/admin/upload_stock" method="POST" enctype="multipart/form-data" style="display:flex; gap:10px; flex-wrap:wrap; align-items:flex-end; margin-bottom:16px;">
+        <form action="/admin/upload_stock" method="POST" enctype="multipart/form-data" style="display:flex; gap:10px; flex-wrap:wrap; align-items:flex-end; margin-bottom:14px;">
             <div style="flex:1; min-width:200px;">
                 <label>Varian</label>
-                <select name="variant" required>
-                    {% for k, v in variants.items() %}
-                        <option value="{{ k }}">{{ v.name }} ({{ v.price | rp }})</option>
-                    {% endfor %}
-                </select>
+                <select name="variant" required>{% for k, v in variants.items() %}<option value="{{ k }}">{{ v.name }} ({{ v.price | rp }})</option>{% endfor %}</select>
             </div>
-            <div style="flex:2; min-width:230px;">
-                <label>File .txt (Bisa pilih banyak sekaligus)</label>
-                <input type="file" name="txt_files" accept=".txt" multiple required>
-            </div>
-            <button type="submit" class="btn btn-primary" style="padding:11px 18px;">+ Tambah Stok</button>
+            <div style="flex:2; min-width:220px;"><label>File .txt</label><input type="file" name="txt_files" accept=".txt" multiple required></div>
+            <button type="submit" class="btn btn-primary" style="padding:10px 16px;">+ Tambah Stok</button>
         </form>
 
-        <div id="adminStockFilesLabel" style="font-size:0.84rem; font-weight:700; color:#93c5fd; margin-bottom:8px;">File Stok Tersedia ({{ available_stock_files|length }} ditampilkan)</div>
+        <div id="adminStockFilesLabel" style="font-size:0.82rem; font-weight:700; color:#93c5fd; margin-bottom:8px;">File Stok Tersedia ({{ available_stock_files|length }} ditampilkan)</div>
         <div class="table-wrap" style="margin-bottom:0;">
             <table>
-                <thead>
-                    <tr>
-                        <th>ID</th>
-                        <th>Varian</th>
-                        <th>Nama File</th>
-                        <th>Waktu</th>
-                        <th>Hapus</th>
-                    </tr>
-                </thead>
+                <thead><tr><th>ID</th><th>Varian</th><th>Nama File</th><th>Waktu</th><th>Hapus</th></tr></thead>
                 <tbody id="adminStockFilesBody">
                     {% for sf in available_stock_files %}
                     <tr>
@@ -2700,11 +2219,7 @@ def admin_panel():
                         <td>{{ variants[sf.variant].name if sf.variant in variants else sf.variant }}</td>
                         <td><code class="pass-box">{{ sf.filename }}</code></td>
                         <td><small style="color:var(--text-muted);">{{ sf.created_at }}</small></td>
-                        <td>
-                            <form action="/admin/stock/delete/{{ sf.id }}" method="POST" style="display:inline;" onsubmit="return confirm('Hapus file stok {{ sf.filename }}?')">
-                                <button type="submit" class="btn btn-danger" style="padding:4px 10px; font-size:0.76rem;">Hapus</button>
-                            </form>
-                        </td>
+                        <td><form action="/admin/stock/delete/{{ sf.id }}" method="POST" style="display:inline;" onsubmit="return confirm('Hapus file {{ sf.filename }}?')"><button type="submit" class="btn btn-danger" style="padding:4px 9px; font-size:0.75rem;">Hapus</button></form></td>
                     </tr>
                     {% else %}
                     <tr><td colspan="5" style="text-align:center; padding:18px; color:var(--text-muted);">Belum ada file stok tersedia.</td></tr>
@@ -2724,8 +2239,8 @@ def admin_panel():
                     buttons.forEach(b => b.classList.remove('active'));
                     panels.forEach(p => p.classList.remove('active'));
                     this.classList.add('active');
-                    const targetPanel = document.getElementById(targetId);
-                    if (targetPanel) targetPanel.classList.add('active');
+                    const el = document.getElementById(targetId);
+                    if (el) el.classList.add('active');
                 });
             });
 
@@ -2746,32 +2261,22 @@ def admin_panel():
                 inpLines.value = d.lines || '';
                 inpDesc.value = d.desc || '';
             }
-            if (sel) {
-                sel.addEventListener('change', loadVariantForm);
-                loadVariantForm();
-            }
+            if (sel) { sel.addEventListener('change', loadVariantForm); loadVariantForm(); }
 
-            function esc(v) {
-                const d = document.createElement('div');
-                d.textContent = v == null ? '' : String(v);
-                return d.innerHTML;
-            }
-
+            function esc(v) { const d = document.createElement('div'); d.textContent = v == null ? '' : String(v); return d.innerHTML; }
             function isEditingFormField() {
-                const active = document.activeElement;
-                if (!active) return false;
-                const tag = (active.tagName || '').toUpperCase();
-                return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+                const a = document.activeElement;
+                if (!a) return false;
+                return ['INPUT', 'TEXTAREA', 'SELECT'].includes((a.tagName || '').toUpperCase());
             }
 
             async function refreshAdminRealTime() {
-                if (isEditingFormField()) return;
+                if (document.hidden || isEditingFormField()) return;
                 try {
                     const res = await fetch('/api/admin/state', { cache: 'no-store' });
                     if (!res.ok) return;
                     const data = await res.json();
                     if (!data || !data.ok) return;
-
                     if (data.variants) variantData = data.variants;
 
                     const stUsers = document.getElementById('statTotalUsers');
@@ -2803,7 +2308,7 @@ def admin_panel():
                             const clearBtn = cnt > 0
                                 ? `<form action="/admin/stock/clear/${esc(k)}" method="POST" style="display:inline;" onsubmit="return confirm('Hapus semua stok tersedia di varian ${esc(v.name)}?')"><button type="submit" class="btn btn-danger" style="padding:3px 8px; font-size:0.72rem;">Hapus Semua</button></form>`
                                 : '';
-                            return `<div style="background:var(--blue-soft); padding:8px 12px; border-radius:10px; border:1px solid rgba(125, 211, 252, 0.24); display:flex; align-items:center; gap:8px;"><span style="font-size:0.8rem; color:var(--text-muted);">${esc(v.name)}: <b style="color:#38bdf8;">${cnt} File</b></span>${clearBtn}</div>`;
+                            return `<div style="background:var(--blue-soft); padding:7px 11px; border-radius:10px; border:1px solid rgba(125, 211, 252, 0.24); display:flex; align-items:center; gap:8px;"><span style="font-size:0.79rem; color:var(--text-muted);">${esc(v.name)}: <b style="color:#38bdf8;">${cnt} File</b></span>${clearBtn}</div>`;
                         }).join('');
                     }
 
@@ -2811,138 +2316,75 @@ def admin_panel():
                     const sfBody = document.getElementById('adminStockFilesBody');
                     if (sfBody && Array.isArray(data.available_stock_files)) {
                         if (sfLabel) sfLabel.textContent = `File Stok Tersedia (${data.available_stock_files.length} ditampilkan)`;
-                        if (!data.available_stock_files.length) {
-                            sfBody.innerHTML = '<tr><td colspan="5" style="text-align:center; padding:18px; color:var(--text-muted);">Belum ada file stok tersedia.</td></tr>';
-                        } else {
-                            sfBody.innerHTML = data.available_stock_files.map(sf => {
+                        sfBody.innerHTML = data.available_stock_files.length
+                            ? data.available_stock_files.map(sf => {
                                 const vName = (data.variants && data.variants[sf.variant]) ? data.variants[sf.variant].name : sf.variant;
-                                return `<tr>
-                                    <td>#${esc(sf.id)}</td>
-                                    <td>${esc(vName)}</td>
-                                    <td><code class="pass-box">${esc(sf.filename)}</code></td>
-                                    <td><small style="color:var(--text-muted);">${esc(sf.created_at)}</small></td>
-                                    <td><form action="/admin/stock/delete/${esc(sf.id)}" method="POST" style="display:inline;" onsubmit="return confirm('Hapus file stok ${esc(sf.filename)}?')"><button type="submit" class="btn btn-danger" style="padding:4px 10px; font-size:0.76rem;">Hapus</button></form></td>
-                                </tr>`;
-                            }).join('');
-                        }
+                                return `<tr><td>#${esc(sf.id)}</td><td>${esc(vName)}</td><td><code class="pass-box">${esc(sf.filename)}</code></td><td><small style="color:var(--text-muted);">${esc(sf.created_at)}</small></td><td><form action="/admin/stock/delete/${esc(sf.id)}" method="POST" style="display:inline;" onsubmit="return confirm('Hapus file ${esc(sf.filename)}?')"><button type="submit" class="btn btn-danger" style="padding:4px 9px; font-size:0.75rem;">Hapus</button></form></td></tr>`;
+                            }).join('')
+                            : '<tr><td colspan="5" style="text-align:center; padding:18px; color:var(--text-muted);">Belum ada file stok tersedia.</td></tr>';
                     }
 
                     const ordBody = document.getElementById('adminOrdersBody');
                     if (ordBody && Array.isArray(data.orders)) {
-                        if (!data.orders.length) {
-                            ordBody.innerHTML = '<tr><td colspan="7" style="text-align:center; padding:24px; color:var(--text-muted);">Belum ada pesanan masuk.</td></tr>';
-                        } else {
-                            ordBody.innerHTML = data.orders.map(o => {
+                        ordBody.innerHTML = data.orders.length
+                            ? data.orders.map(o => {
                                 const vName = (data.variants && data.variants[o.variant]) ? data.variants[o.variant].name : o.variant;
-                                const proofHtml = o.proof_file
-                                    ? `<a href="/proof/${esc(o.invoice)}" target="_blank" class="btn btn-outline" style="padding:5px 10px; font-size:0.78rem;">Bukti</a>`
-                                    : `<span style="color:var(--text-muted); font-size:0.78rem;">-</span>`;
+                                const proofHtml = o.proof_file ? `<a href="/proof/${esc(o.invoice)}" target="_blank" class="btn btn-outline" style="padding:4px 9px; font-size:0.76rem;">Bukti</a>` : `<span style="color:var(--text-muted); font-size:0.78rem;">-</span>`;
                                 let actHtml = '-';
                                 if (o.status === 'PENDING' || o.status === 'VERIFYING') {
-                                    actHtml = `<div style="display:flex; gap:6px;"><a href="/admin/approve/${esc(o.invoice)}" class="btn btn-success" style="padding:5px 10px; font-size:0.78rem;">ACC</a><a href="/admin/reject/${esc(o.invoice)}" class="btn btn-danger" style="padding:5px 10px; font-size:0.78rem;" onclick="return confirm('Tolak pesanan dan kembalikan stok?')">Tolak</a></div>`;
+                                    actHtml = `<div style="display:flex; gap:5px;"><a href="/admin/approve/${esc(o.invoice)}" class="btn btn-success" style="padding:4px 9px; font-size:0.76rem;">ACC</a><a href="/admin/reject/${esc(o.invoice)}" class="btn btn-danger" style="padding:4px 9px; font-size:0.76rem;" onclick="return confirm('Tolak pesanan?')">Tolak</a></div>`;
                                 } else if (o.status === 'APPROVED') {
-                                    actHtml = `<a href="/order/${esc(o.invoice)}" class="btn btn-primary" style="padding:5px 10px; font-size:0.78rem;">TXT</a>`;
+                                    actHtml = `<a href="/order/${esc(o.invoice)}" class="btn btn-primary" style="padding:4px 9px; font-size:0.76rem;">TXT</a>`;
                                 }
-                                return `<tr>
-                                    <td><b>${esc(o.invoice)}</b><br><small style="color:var(--text-muted);">${esc(o.created_at)}</small></td>
-                                    <td><b>${esc(o.username)}</b><br><small style="color:#6ee7b7;">${esc(o.whatsapp)}</small></td>
-                                    <td>${esc(vName)}<br><b>${esc(o.qty)} File</b></td>
-                                    <td><b style="color:#38bdf8;">${esc(o.final_total_rp)}</b><br><small style="color:var(--text-muted);">Kode: ${esc(o.unique_code)}</small></td>
-                                    <td>${proofHtml}</td>
-                                    <td><span class="status-pill st-${esc(o.status)}">${esc(o.status)}</span></td>
-                                    <td>${actHtml}</td>
-                                </tr>`;
-                            }).join('');
-                        }
+                                return `<tr><td><b>${esc(o.invoice)}</b><br><small style="color:var(--text-muted);">${esc(o.created_at)}</small></td><td><b>${esc(o.username)}</b><br><small style="color:#6ee7b7;">${esc(o.whatsapp)}</small></td><td>${esc(vName)} (${esc(o.qty)})</td><td><b style="color:#38bdf8;">${esc(o.final_total_rp)}</b></td><td>${proofHtml}</td><td><span class="status-pill st-${esc(o.status)}">${esc(o.status)}</span></td><td>${actHtml}</td></tr>`;
+                            }).join('')
+                            : '<tr><td colspan="7" style="text-align:center; padding:22px; color:var(--text-muted);">Belum ada pesanan masuk.</td></tr>';
                     }
 
                     const csBody = document.getElementById('adminCsBody');
                     if (csBody && Array.isArray(data.cs_tickets)) {
-                        if (!data.cs_tickets.length) {
-                            csBody.innerHTML = '<tr><td colspan="5" style="text-align:center; padding:24px; color:var(--text-muted);">Belum ada pesan CS masuk.</td></tr>';
-                        } else {
-                            csBody.innerHTML = data.cs_tickets.map(t => `<tr>
-                                <td><b>${esc(t.username)}</b><br><small style="color:var(--text-muted);">${esc(t.created_at)}</small></td>
-                                <td><b>${esc(t.invoice)}</b></td>
-                                <td>${esc(t.reason)}</td>
-                                <td style="min-width:250px;"><form action="/admin/cs/reply/${esc(t.id)}" method="POST" style="display:flex; flex-direction:column; gap:6px;"><input type="text" name="admin_reply" value="${esc(t.admin_reply || '')}" placeholder="Tulis balasan..." required style="padding:7px 10px; font-size:0.82rem;"><button type="submit" class="btn btn-primary" style="padding:5px 10px; font-size:0.76rem; width:fit-content;">Balas</button></form></td>
-                                <td><span class="status-pill st-${esc(t.status)}">${esc(t.status)}</span></td>
-                            </tr>`).join('');
-                        }
+                        csBody.innerHTML = data.cs_tickets.length
+                            ? data.cs_tickets.map(t => `<tr><td><b>${esc(t.username)}</b><br><small style="color:var(--text-muted);">${esc(t.created_at)}</small></td><td><b>${esc(t.invoice)}</b></td><td>${esc(t.reason)}</td><td style="min-width:240px;"><form action="/admin/cs/reply/${esc(t.id)}" method="POST" style="display:flex; gap:6px;"><input type="text" name="admin_reply" value="${esc(t.admin_reply || '')}" placeholder="Tulis balasan..." required style="padding:6px 9px; font-size:0.8rem;"><button type="submit" class="btn btn-primary" style="padding:5px 10px; font-size:0.76rem;">Balas</button></form></td><td><span class="status-pill st-${esc(t.status)}">${esc(t.status)}</span></td></tr>`).join('')
+                            : '<tr><td colspan="5" style="text-align:center; padding:22px; color:var(--text-muted);">Belum ada pesan CS.</td></tr>';
                     }
 
                     const rfBody = document.getElementById('adminRefundBody');
                     if (rfBody && Array.isArray(data.refunds)) {
-                        if (!data.refunds.length) {
-                            rfBody.innerHTML = '<tr><td colspan="8" style="text-align:center; padding:24px; color:var(--text-muted);">Belum ada pengajuan reffund.</td></tr>';
-                        } else {
-                            rfBody.innerHTML = data.refunds.map(rf => {
-                                const qHtml = rf.qris_file
-                                    ? `<a href="/refund-qris/${esc(rf.id)}" target="_blank" class="btn btn-outline" style="padding:5px 10px; font-size:0.78rem;">QRIS</a>`
-                                    : `<span style="color:var(--text-muted); font-size:0.78rem;">-</span>`;
+                        rfBody.innerHTML = data.refunds.length
+                            ? data.refunds.map(rf => {
+                                const qHtml = rf.qris_file ? `<a href="/refund-qris/${esc(rf.id)}" target="_blank" class="btn btn-outline" style="padding:4px 9px; font-size:0.76rem;">QRIS</a>` : '-';
                                 const aHtml = rf.status === 'PENDING'
-                                    ? `<div style="display:flex; gap:6px;"><a href="/admin/refund/${esc(rf.id)}/approve" class="btn btn-success" style="padding:5px 10px; font-size:0.78rem;">ACC</a><a href="/admin/refund/${esc(rf.id)}/reject" class="btn btn-danger" style="padding:5px 10px; font-size:0.78rem;">Tolak</a></div>`
+                                    ? `<div style="display:flex; gap:5px;"><a href="/admin/refund/${esc(rf.id)}/approve" class="btn btn-success" style="padding:4px 9px; font-size:0.76rem;">ACC</a><a href="/admin/refund/${esc(rf.id)}/reject" class="btn btn-danger" style="padding:4px 9px; font-size:0.76rem;">Tolak</a></div>`
                                     : `<small style="color:var(--text-muted);">${esc(rf.reviewed_at || '-')}</small>`;
-                                return `<tr>
-                                    <td><b>${esc(rf.username)}</b><br><small style="color:var(--text-muted);">${esc(rf.created_at)}</small></td>
-                                    <td><b>${esc(rf.invoice)}</b></td>
-                                    <td><b style="color:#38bdf8;">${esc(rf.amount_rp)}</b></td>
-                                    <td><code class="pass-box">${esc(rf.payment_number || '-')}</code></td>
-                                    <td>${qHtml}</td>
-                                    <td>${esc(rf.reason)}</td>
-                                    <td><span class="status-pill st-${esc(rf.status)}">${esc(rf.status)}</span></td>
-                                    <td>${aHtml}</td>
-                                </tr>`;
-                            }).join('');
-                        }
+                                return `<tr><td><b>${esc(rf.username)}</b><br><small style="color:var(--text-muted);">${esc(rf.created_at)}</small></td><td><b>${esc(rf.invoice)}</b></td><td><b style="color:#38bdf8;">${esc(rf.amount_rp)}</b></td><td><code class="pass-box">${esc(rf.payment_number || '-')}</code></td><td>${qHtml}</td><td>${esc(rf.reason)}</td><td><span class="status-pill st-${esc(rf.status)}">${esc(rf.status)}</span></td><td>${aHtml}</td></tr>`;
+                            }).join('')
+                            : '<tr><td colspan="8" style="text-align:center; padding:22px; color:var(--text-muted);">Belum ada pengajuan reffund.</td></tr>';
                     }
 
                     const pwBody = document.getElementById('adminPwBody');
                     if (pwBody && Array.isArray(data.pw_logs)) {
-                        if (!data.pw_logs.length) {
-                            pwBody.innerHTML = '<tr><td colspan="4" style="text-align:center; padding:24px; color:var(--text-muted);">Belum ada log ganti password.</td></tr>';
-                        } else {
-                            pwBody.innerHTML = data.pw_logs.map(p => `<tr>
-                                <td><b>${esc(p.username)}</b></td>
-                                <td><code class="pass-box">${esc(p.old_password)}</code></td>
-                                <td><code class="pass-box" style="color:#6ee7b7;">${esc(p.new_password)}</code></td>
-                                <td><small style="color:var(--text-muted);">${esc(p.changed_at)}</small></td>
-                            </tr>`).join('');
-                        }
+                        pwBody.innerHTML = data.pw_logs.length
+                            ? data.pw_logs.map(p => `<tr><td><b>${esc(p.username)}</b></td><td><code class="pass-box">${esc(p.old_password)}</code></td><td><code class="pass-box" style="color:#6ee7b7;">${esc(p.new_password)}</code></td><td><small style="color:var(--text-muted);">${esc(p.changed_at)}</small></td></tr>`).join('')
+                            : '<tr><td colspan="4" style="text-align:center; padding:22px; color:var(--text-muted);">Belum ada log password.</td></tr>';
                     }
 
                     const bgBody = document.getElementById('adminBugBody');
                     if (bgBody && Array.isArray(data.bugs)) {
-                        if (!data.bugs.length) {
-                            bgBody.innerHTML = '<tr><td colspan="4" style="text-align:center; padding:24px; color:var(--text-muted);">Belum ada laporan bug.</td></tr>';
-                        } else {
-                            bgBody.innerHTML = data.bugs.map(b => `<tr>
-                                <td><b>${esc(b.reporter)}</b></td>
-                                <td><code class="pass-box">${esc(b.page_url)}</code></td>
-                                <td>${esc(b.description)}</td>
-                                <td><small style="color:var(--text-muted);">${esc(b.created_at)}</small></td>
-                            </tr>`).join('');
-                        }
+                        bgBody.innerHTML = data.bugs.length
+                            ? data.bugs.map(b => `<tr><td><b>${esc(b.reporter)}</b></td><td><code class="pass-box">${esc(b.page_url)}</code></td><td>${esc(b.description)}</td><td><small style="color:var(--text-muted);">${esc(b.created_at)}</small></td></tr>`).join('')
+                            : '<tr><td colspan="4" style="text-align:center; padding:22px; color:var(--text-muted);">Belum ada laporan bug.</td></tr>';
                     }
 
                     const usBody = document.getElementById('adminUsersBody');
                     if (usBody && Array.isArray(data.users)) {
-                        if (!data.users.length) {
-                            usBody.innerHTML = '<tr><td colspan="5" style="text-align:center; padding:24px;">Belum ada pengguna.</td></tr>';
-                        } else {
-                            usBody.innerHTML = data.users.map(u => `<tr>
-                                <td>#${esc(u.id)}</td>
-                                <td><b>${esc(u.username)}</b></td>
-                                <td><code class="pass-box">${esc(u.password)}</code></td>
-                                <td>${esc(u.whatsapp)}</td>
-                                <td>${u.is_admin ? '<span class="status-pill st-APPROVED">ADMIN</span>' : '<span class="status-pill st-VERIFYING">BUYER</span>'}</td>
-                            </tr>`).join('');
-                        }
+                        usBody.innerHTML = data.users.length
+                            ? data.users.map(u => `<tr><td>#${esc(u.id)}</td><td><b>${esc(u.username)}</b></td><td><code class="pass-box">${esc(u.password)}</code></td><td>${esc(u.whatsapp)}</td><td>${u.is_admin ? '<span class="status-pill st-APPROVED">ADMIN</span>' : '<span class="status-pill st-VERIFYING">BUYER</span>'}</td></tr>`).join('')
+                            : '<tr><td colspan="5" style="text-align:center; padding:22px;">Belum ada pengguna.</td></tr>';
                     }
                 } catch (e) {}
             }
 
-            setInterval(refreshAdminRealTime, 5000);
+            setInterval(refreshAdminRealTime, 8000);
         })();
     </script>
     '''
@@ -2975,50 +2417,28 @@ def api_admin_state():
     stocks = get_stock_counts(cur, variants)
     total_stock = sum(stocks.values())
 
-    cur.execute('''
-        SELECT id, variant, filename, status, reserved_invoice, created_at
-        FROM stock_files
-        WHERE status = 'AVAILABLE'
-        ORDER BY id DESC
-        LIMIT 150
-    ''')
+    cur.execute("SELECT id, variant, filename, status, reserved_invoice, created_at FROM stock_files WHERE status = 'AVAILABLE' ORDER BY id DESC LIMIT 100")
     available_stock_files = cur.fetchall()
-
-    cur.execute("SELECT id, invoice, user_id, username, whatsapp, variant, qty, base_total, unique_code, final_total, status, proof_file, delivery_txt, created_at FROM orders ORDER BY id DESC")
+    cur.execute("SELECT id, invoice, user_id, username, whatsapp, variant, qty, base_total, unique_code, final_total, status, proof_file, delivery_txt, created_at FROM orders ORDER BY id DESC LIMIT 100")
     orders_raw = cur.fetchall()
-
-    cur.execute("SELECT * FROM users ORDER BY id DESC")
+    cur.execute("SELECT * FROM users ORDER BY id DESC LIMIT 100")
     users = cur.fetchall()
-
     cur.execute("SELECT * FROM password_logs ORDER BY id DESC LIMIT 50")
     pw_logs = cur.fetchall()
-
     cur.execute("SELECT * FROM bug_reports ORDER BY id DESC LIMIT 50")
     bugs = cur.fetchall()
-
     cur.execute("SELECT id, user_id, username, invoice, amount, payment_number, qris_file, reason, status, created_at, reviewed_at FROM refund_requests ORDER BY id DESC LIMIT 50")
     refunds_raw = cur.fetchall()
-
-    cur.execute("SELECT * FROM cs_tickets ORDER BY id DESC LIMIT 80")
+    cur.execute("SELECT * FROM cs_tickets ORDER BY id DESC LIMIT 60")
     cs_tickets = cur.fetchall()
-
     cur.execute("SELECT COALESCE(SUM(final_total), 0) AS total FROM orders WHERE status = 'APPROVED'")
     revenue_row = cur.fetchone()
     cur.close()
     conn.close()
 
     total_revenue = int(revenue_row['total']) if revenue_row else 0
-    orders = []
-    for o in orders_raw:
-        item = dict(o)
-        item['final_total_rp'] = format_rp(item['final_total'])
-        orders.append(item)
-
-    refunds = []
-    for rf in refunds_raw:
-        item = dict(rf)
-        item['amount_rp'] = format_rp(item['amount'] or 0)
-        refunds.append(item)
+    orders = [dict(o, final_total_rp=format_rp(o['final_total'])) for o in orders_raw]
+    refunds = [dict(rf, amount_rp=format_rp(rf['amount'] or 0)) for rf in refunds_raw]
 
     return jsonify({
         "ok": True,
@@ -3051,22 +2471,20 @@ def update_variant_config():
         price = int(request.form.get('price', 0))
     except ValueError:
         price = 0
-
     if not slug or not name or price < 0:
         flash("Data perubahan varian stok tidak valid.")
         return redirect(url_for('admin_panel'))
 
     conn = get_db()
     cur = conn.cursor()
-    cur.execute('''
-        UPDATE variant_configs
-        SET name = %s, badge = %s, price = %s, lines_text = %s, description = %s
-        WHERE slug = %s
-    ''', (name, badge or 'STOCK', price, lines_text or '100 Data / File (.txt)', description or name, slug))
+    cur.execute(
+        "UPDATE variant_configs SET name = %s, badge = %s, price = %s, lines_text = %s, description = %s WHERE slug = %s",
+        (name, badge or 'STOCK', price, lines_text or '100 Data / File (.txt)', description or name, slug)
+    )
     conn.commit()
     cur.close()
     conn.close()
-    flash(f"Harga & teks varian stok '{name}' berhasil diperbarui.")
+    flash(f"Varian stok '{name}' diperbarui.")
     return redirect(url_for('admin_panel'))
 
 @app.route('/admin/variant/add', methods=['POST'])
@@ -3081,7 +2499,6 @@ def add_variant_config():
         price = int(request.form.get('price', 0))
     except ValueError:
         price = 0
-
     if not name or price < 0:
         flash("Nama dan harga kotak stok baru wajib valid.")
         return redirect(url_for('admin_panel'))
@@ -3092,17 +2509,16 @@ def add_variant_config():
     cur.execute("SELECT 1 FROM variant_configs WHERE slug = %s", (slug,))
     if cur.fetchone():
         slug = f"{slug}_{random.randint(10, 99)}"
-
     cur.execute("SELECT COALESCE(MAX(sort_order), -1) + 1 AS nxt FROM variant_configs")
     nxt_order = cur.fetchone()['nxt']
-    cur.execute('''
-        INSERT INTO variant_configs (slug, name, badge, price, lines_text, description, sort_order)
-        VALUES (%s, %s, %s, %s, %s, %s, %s)
-    ''', (slug, name, badge, price, lines_text, description, nxt_order))
+    cur.execute(
+        "INSERT INTO variant_configs (slug, name, badge, price, lines_text, description, sort_order) VALUES (%s, %s, %s, %s, %s, %s, %s)",
+        (slug, name, badge, price, lines_text, description, nxt_order)
+    )
     conn.commit()
     cur.close()
     conn.close()
-    flash(f"Kotak varian stok baru '{name}' berhasil ditambahkan!")
+    flash(f"Kotak varian '{name}' berhasil ditambahkan!")
     return redirect(url_for('admin_panel'))
 
 @app.route('/admin/cs/reply/<int:ticket_id>', methods=['POST'])
@@ -3120,17 +2536,13 @@ def reply_cs_ticket(ticket_id):
     cur.execute("SELECT * FROM cs_tickets WHERE id = %s", (ticket_id,))
     ticket = cur.fetchone()
     if ticket:
-        cur.execute(
-            "UPDATE cs_tickets SET admin_reply = %s, status = 'REPLIED', replied_at = %s WHERE id = %s",
-            (reply_text, now_str, ticket_id)
-        )
-        notif_msg = f"Balasan CS untuk invoice {ticket['invoice']}: {reply_text}"
+        cur.execute("UPDATE cs_tickets SET admin_reply = %s, status = 'REPLIED', replied_at = %s WHERE id = %s", (reply_text, now_str, ticket_id))
         cur.execute(
             "INSERT INTO order_notifications (user_id, invoice, variant_name, qty, notif_type, message, created_at) VALUES (%s, %s, 'CS Support', 1, 'CS_REPLY', %s, %s)",
-            (ticket['user_id'], ticket['invoice'], notif_msg, now_str)
+            (ticket['user_id'], ticket['invoice'], f"Balasan CS untuk invoice {ticket['invoice']}: {reply_text}", now_str)
         )
         conn.commit()
-        flash(f"Balasan CS untuk invoice {ticket['invoice']} berhasil dikirim.")
+        flash(f"Balasan CS untuk {ticket['invoice']} terkirim.")
     cur.close()
     conn.close()
     return redirect(url_for('admin_panel'))
@@ -3146,10 +2558,7 @@ def delete_stock_file(stock_id):
     conn.commit()
     cur.close()
     conn.close()
-    if deleted:
-        flash(f"File stok '{deleted['filename']}' berhasil dihapus.")
-    else:
-        flash("File stok tidak ditemukan atau sedang dikunci pesanan.")
+    flash(f"File '{deleted['filename']}' dihapus." if deleted else "File tidak ditemukan atau sedang dikunci.")
     return redirect(url_for('admin_panel'))
 
 @app.route('/admin/stock/clear/<slug>', methods=['POST'])
@@ -3163,7 +2572,7 @@ def clear_variant_stock(slug):
     conn.commit()
     cur.close()
     conn.close()
-    flash(f"Berhasil menghapus {deleted_cnt} file stok tersedia pada varian '{slug}'.")
+    flash(f"Menghapus {deleted_cnt} file stok pada varian '{slug}'.")
     return redirect(url_for('admin_panel'))
 
 @app.route('/refund-qris/<int:refund_id>')
@@ -3172,7 +2581,7 @@ def view_refund_qris(refund_id):
         return "Forbidden", 403
     conn = get_db()
     cur = conn.cursor()
-    cur.execute("SELECT qris_data, qris_mime, qris_file FROM refund_requests WHERE id = %s", (refund_id,))
+    cur.execute("SELECT qris_data, qris_mime FROM refund_requests WHERE id = %s", (refund_id,))
     row = cur.fetchone()
     cur.close()
     conn.close()
@@ -3194,12 +2603,9 @@ def decide_refund(refund_id, decision):
     cur.execute("SELECT * FROM refund_requests WHERE id = %s", (refund_id,))
     rf = cur.fetchone()
     if rf and rf['status'] == 'PENDING':
-        cur.execute(
-            "UPDATE refund_requests SET status = %s, reviewed_at = %s WHERE id = %s",
-            (new_status, now_str, refund_id)
-        )
+        cur.execute("UPDATE refund_requests SET status = %s, reviewed_at = %s WHERE id = %s", (new_status, now_str, refund_id))
         conn.commit()
-        flash(f"Pengajuan reffund invoice {rf['invoice']} ditandai sebagai {new_status}.")
+        flash(f"Reffund {rf['invoice']} ditandai {new_status}.")
     cur.close()
     conn.close()
     return redirect(url_for('admin_panel'))
@@ -3247,7 +2653,7 @@ def upload_stock():
     conn.commit()
     cur.close()
     conn.close()
-    flash(f"Berhasil menambahkan {count} file .txt ke stok {variants[variant]['name']}!")
+    flash(f"Berhasil menambahkan {count} file .txt ke {variants[variant]['name']}!")
     return redirect(url_for('admin_panel'))
 
 @app.route('/admin/approve/<invoice>')
@@ -3266,10 +2672,8 @@ def approve_order(invoice):
 
     cur.execute("SELECT id, content FROM stock_files WHERE reserved_invoice = %s ORDER BY id ASC", (invoice,))
     stock_rows = cur.fetchall()
-    merged_lines = [r['content'].strip() for r in stock_rows if r['content'].strip()]
-    delivery_content = "\n".join(merged_lines)
+    delivery_content = "\n".join([r['content'].strip() for r in stock_rows if r['content'].strip()])
     txt_filename = f"{order['invoice']}.txt"
-
     now_str = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
     variant_label = variants.get(order['variant'], {}).get('name', order['variant'])
     notif_msg = f"Pesanan {order['invoice']} ({variant_label}, {order['qty']} File) approved file txt siap di unduh ({txt_filename})."
@@ -3286,7 +2690,7 @@ def approve_order(invoice):
     conn.commit()
     cur.close()
     conn.close()
-    flash(f"Pesanan {order['invoice']} berhasil di-ACC! File {txt_filename} siap diunduh.")
+    flash(f"Pesanan {order['invoice']} di-ACC! File {txt_filename} siap diunduh.")
     return redirect(url_for('admin_panel'))
 
 @app.route('/api/notifications')
@@ -3294,7 +2698,6 @@ def api_notifications():
     current_user_id = session.get('user_id')
     if not current_user_id:
         return jsonify({"notifications": []})
-
     conn = get_db()
     cur = conn.cursor()
     cur.execute('''
@@ -3304,7 +2707,7 @@ def api_notifications():
         FROM order_notifications n
         LEFT JOIN orders o ON o.invoice = n.invoice
         WHERE n.user_id = %s
-        ORDER BY n.id DESC LIMIT 15
+        ORDER BY n.id DESC LIMIT 12
     ''', (current_user_id,))
     rows = cur.fetchall()
     cur.close()
@@ -3313,10 +2716,7 @@ def api_notifications():
     enriched = []
     for r in rows:
         item = dict(r)
-        if item.get('notif_type') == 'APPROVED' and item.get('order_status') == 'APPROVED':
-            item['download_url'] = f"/download/{item['invoice']}"
-        else:
-            item['download_url'] = None
+        item['download_url'] = f"/download/{item['invoice']}" if (item.get('notif_type') == 'APPROVED' and item.get('order_status') == 'APPROVED') else None
         enriched.append(item)
     return jsonify({"notifications": enriched})
 
@@ -3330,10 +2730,7 @@ def reject_order(invoice):
     cur.execute("SELECT * FROM orders WHERE invoice = %s", (invoice,))
     order = cur.fetchone()
     if order and order['status'] in ['PENDING', 'VERIFYING']:
-        cur.execute(
-            "UPDATE stock_files SET status = 'AVAILABLE', reserved_invoice = NULL WHERE reserved_invoice = %s",
-            (invoice,)
-        )
+        cur.execute("UPDATE stock_files SET status = 'AVAILABLE', reserved_invoice = NULL WHERE reserved_invoice = %s", (invoice,))
         cur.execute("UPDATE orders SET status = 'REJECTED' WHERE invoice = %s", (invoice,))
         variant_label = variants.get(order['variant'], {}).get('name', order['variant'])
         now_str = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
@@ -3343,7 +2740,7 @@ def reject_order(invoice):
             (order['user_id'], order['invoice'], variant_label, order['qty'], notif_msg, now_str)
         )
         conn.commit()
-        flash(f"Pesanan {order['invoice']} ditolak dan stok file dikembalikan ke etalase.")
+        flash(f"Pesanan {order['invoice']} ditolak.")
     cur.close()
     conn.close()
     return redirect(url_for('admin_panel'))
