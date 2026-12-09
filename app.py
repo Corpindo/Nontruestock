@@ -73,7 +73,7 @@ def get_client_ip():
 def get_db():
     if not DATABASE_URL:
         raise RuntimeError("DATABASE_URL belum diatur di Environment Variables.")
-    return psycopg.connect(DATABASE_URL, row_factory=dict_row, connect_timeout=6)
+    return psycopg.connect(DATABASE_URL, row_factory=dict_row, connect_timeout=4)
 
 def generate_psn_code(cur):
     while True:
@@ -218,7 +218,8 @@ def init_db():
 
 @app.before_request
 def ensure_db_ready():
-    init_db()
+    if not _db_initialized:
+        init_db()
 
 def get_variants(cur):
     cur.execute("SELECT slug, name, badge, price, lines_text, description FROM variant_configs ORDER BY sort_order ASC, slug ASC")
@@ -486,6 +487,7 @@ BASE_HTML = '''
             align-items: center;
             gap: 6px;
         }
+        .btn:disabled { opacity: 0.6; cursor: not-allowed; }
         .btn-primary { background: var(--blue-primary); color: white; }
         .btn-primary:hover { background: var(--blue-hover); }
         .btn-outline { background: rgba(9, 24, 52, 0.78); border: 1.5px solid rgba(125, 211, 252, 0.28); color: #e2e8f0; }
@@ -885,6 +887,7 @@ BASE_HTML = '''
     </nav>
 
     <div class="container">
+        <div id="rtFlashContainer"></div>
         {% with messages = get_flashed_messages() %}
             {% if messages %}
                 {% for m in messages %}
@@ -898,6 +901,16 @@ BASE_HTML = '''
     <div class="notif-toast-wrap no-print" id="notifToastWrap"></div>
 
     <script>
+        window.pushInstantAlert = function(msg) {
+            const box = document.getElementById('rtFlashContainer');
+            if (!box || !msg) return;
+            const el = document.createElement('div');
+            el.className = 'alert no-print';
+            el.textContent = msg;
+            box.prepend(el);
+            setTimeout(() => el.remove(), 4500);
+        };
+
         (function() {
             const btn = document.getElementById('hamburgerBtn');
             const menu = document.getElementById('hamburgerMenu');
@@ -1052,8 +1065,8 @@ BASE_HTML = '''
                 } catch (err) {}
             }
 
-            setTimeout(pollNotifications, 1200);
-            setInterval(pollNotifications, 7000);
+            setTimeout(pollNotifications, 1500);
+            setInterval(pollNotifications, 12000);
         })();
     </script>
 </body>
@@ -1671,7 +1684,6 @@ def checkout():
         flash(f"Stok tersedia hanya {stocks.get(variant, 0)} file.")
         return redirect(url_for('index'))
 
-    # Belum membuat order PENDING dan belum mengunci stok sampai bukti transfer dikirim.
     unique_code = random.randint(101, 999)
     base_total = variants[variant]['price'] * qty
     final_total = base_total + unique_code
@@ -2037,7 +2049,7 @@ def order_detail(invoice):
                 } catch (e) {}
             }
 
-            setInterval(pollOrderStatus, 6500);
+            setInterval(pollOrderStatus, 9000);
         })();
     </script>
     '''
@@ -2212,7 +2224,7 @@ def admin_panel():
             <h2 class="section-heading" style="font-size:1.5rem; margin-bottom:0;">Panel Kontrol Admin — NONTRUESTOCK</h2>
             <span class="section-sub">Kelola pesanan, stok, dan pengaturan varian secara praktis</span>
         </div>
-        <span style="font-size:0.78rem; color:#6ee7b7; font-weight:700;">● Real-Time Sync</span>
+        <span style="font-size:0.78rem; color:#6ee7b7; font-weight:700;">● Fast Action Ready</span>
     </div>
 
     <div class="grid-4" id="adminStatsGrid">
@@ -2239,18 +2251,18 @@ def admin_panel():
                     <thead><tr><th>Invoice</th><th>Pembeli</th><th>Varian</th><th>Total</th><th>Bukti</th><th>Status</th><th>Aksi</th></tr></thead>
                     <tbody id="adminOrdersBody">
                         {% for o in orders %}
-                        <tr>
+                        <tr data-invoice="{{ o.invoice }}" data-amount="{{ o.final_total }}">
                             <td><b>{{ o.invoice }}</b><br><small style="color:var(--text-muted);">{{ o.created_at }}</small></td>
                             <td><b>{{ o.username }}</b><br><small style="color:#6ee7b7;">{{ o.whatsapp }}</small></td>
                             <td>{{ variants[o.variant].name if o.variant in variants else o.variant }} ({{ o.qty }})</td>
                             <td><b style="color:#38bdf8;">{{ o.final_total | rp }}</b></td>
                             <td>{% if o.proof_file %}<a href="/proof/{{ o.invoice }}" target="_blank" class="btn btn-outline" style="padding:4px 9px; font-size:0.76rem;">Bukti</a>{% else %}<span style="color:var(--text-muted); font-size:0.78rem;">-</span>{% endif %}</td>
-                            <td><span class="status-pill st-{{ o.status }}">{{ o.status }}</span></td>
-                            <td>
+                            <td><span class="status-pill st-{{ o.status }}" id="pill-{{ o.invoice }}">{{ o.status }}</span></td>
+                            <td id="act-{{ o.invoice }}">
                                 {% if o.status in ['PENDING', 'VERIFYING'] %}
                                     <div style="display:flex; gap:5px;">
-                                        <a href="/admin/approve/{{ o.invoice }}" class="btn btn-success" style="padding:4px 9px; font-size:0.76rem;">ACC</a>
-                                        <a href="/admin/reject/{{ o.invoice }}" class="btn btn-danger" style="padding:4px 9px; font-size:0.76rem;">Tolak</a>
+                                        <button type="button" class="btn btn-success js-order-action" data-action="approve" data-invoice="{{ o.invoice }}" style="padding:4px 9px; font-size:0.76rem;">ACC</button>
+                                        <button type="button" class="btn btn-danger js-order-action" data-action="reject" data-invoice="{{ o.invoice }}" style="padding:4px 9px; font-size:0.76rem;">Tolak</button>
                                     </div>
                                 {% elif o.status == 'APPROVED' %}
                                     <a href="/order/{{ o.invoice }}" class="btn btn-primary" style="padding:4px 9px; font-size:0.76rem;">TXT</a>
@@ -2504,8 +2516,89 @@ def admin_panel():
                 return ['INPUT', 'TEXTAREA', 'SELECT'].includes((a.tagName || '').toUpperCase());
             }
 
+            const busyInvoices = new Set();
+
+            function applyRowActionState(invoice, newStatus) {
+                const pill = document.getElementById('pill-' + invoice);
+                const actCell = document.getElementById('act-' + invoice);
+                if (pill) {
+                    pill.textContent = newStatus;
+                    pill.className = 'status-pill st-' + newStatus;
+                }
+                if (actCell) {
+                    if (newStatus === 'APPROVED') {
+                        actCell.innerHTML = `<a href="/order/${encodeURIComponent(invoice)}" class="btn btn-primary" style="padding:4px 9px; font-size:0.76rem;">TXT</a>`;
+                    } else {
+                        actCell.textContent = '-';
+                    }
+                }
+            }
+
+            async function handleOrderAction(btn) {
+                const action = btn.getAttribute('data-action');
+                const invoice = btn.getAttribute('data-invoice');
+                if (!action || !invoice || busyInvoices.has(invoice)) return;
+                busyInvoices.add(invoice);
+
+                const row = btn.closest('tr');
+                const rowButtons = row ? row.querySelectorAll('.js-order-action') : [btn];
+                rowButtons.forEach(b => {
+                    b.disabled = true;
+                    if (b === btn) b.textContent = action === 'approve' ? 'ACC...' : 'Tolak...';
+                });
+
+                try {
+                    const url = action === 'approve'
+                        ? `/admin/approve/${encodeURIComponent(invoice)}`
+                        : `/admin/reject/${encodeURIComponent(invoice)}`;
+                    const res = await fetch(url, {
+                        method: 'POST',
+                        headers: { 'X-Requested-With': 'XMLHttpRequest' },
+                        cache: 'no-store'
+                    });
+                    const data = await res.json().catch(() => ({}));
+                    if (res.ok && data.ok) {
+                        const finalSt = data.status || (action === 'approve' ? 'APPROVED' : 'REJECTED');
+                        applyRowActionState(invoice, finalSt);
+                        if (data.total_revenue_rp) {
+                            const stRev = document.getElementById('statTotalRevenue');
+                            if (stRev) stRev.textContent = data.total_revenue_rp;
+                        }
+                        if (typeof data.total_stock === 'number') {
+                            const stStock = document.getElementById('statTotalStock');
+                            if (stStock) stStock.textContent = data.total_stock + ' File';
+                        }
+                        if (window.pushInstantAlert) {
+                            window.pushInstantAlert(data.message || `Pesanan ${invoice} diperbarui ke ${finalSt}.`);
+                        }
+                    } else {
+                        rowButtons.forEach(b => { b.disabled = false; });
+                        btn.textContent = action === 'approve' ? 'ACC' : 'Tolak';
+                        if (window.pushInstantAlert) {
+                            window.pushInstantAlert(data.message || `Gagal memproses ${invoice}.`);
+                        }
+                    }
+                } catch (err) {
+                    rowButtons.forEach(b => { b.disabled = false; });
+                    btn.textContent = action === 'approve' ? 'ACC' : 'Tolak';
+                    if (window.pushInstantAlert) {
+                        window.pushInstantAlert('Koneksi terganggu saat memproses pesanan.');
+                    }
+                } finally {
+                    busyInvoices.delete(invoice);
+                }
+            }
+
+            document.addEventListener('click', function(e) {
+                const targetBtn = e.target.closest('.js-order-action');
+                if (targetBtn) {
+                    e.preventDefault();
+                    handleOrderAction(targetBtn);
+                }
+            });
+
             async function refreshAdminRealTime() {
-                if (document.hidden || isEditingFormField()) return;
+                if (document.hidden || isEditingFormField() || busyInvoices.size > 0) return;
                 try {
                     const res = await fetch('/api/admin/state', { cache: 'no-store' });
                     if (!res.ok) return;
@@ -2566,11 +2659,11 @@ def admin_panel():
                                 const proofHtml = o.proof_file ? `<a href="/proof/${esc(o.invoice)}" target="_blank" class="btn btn-outline" style="padding:4px 9px; font-size:0.76rem;">Bukti</a>` : `<span style="color:var(--text-muted); font-size:0.78rem;">-</span>`;
                                 let actHtml = '-';
                                 if (o.status === 'PENDING' || o.status === 'VERIFYING') {
-                                    actHtml = `<div style="display:flex; gap:5px;"><a href="/admin/approve/${esc(o.invoice)}" class="btn btn-success" style="padding:4px 9px; font-size:0.76rem;">ACC</a><a href="/admin/reject/${esc(o.invoice)}" class="btn btn-danger" style="padding:4px 9px; font-size:0.76rem;">Tolak</a></div>`;
+                                    actHtml = `<div style="display:flex; gap:5px;"><button type="button" class="btn btn-success js-order-action" data-action="approve" data-invoice="${esc(o.invoice)}" style="padding:4px 9px; font-size:0.76rem;">ACC</button><button type="button" class="btn btn-danger js-order-action" data-action="reject" data-invoice="${esc(o.invoice)}" style="padding:4px 9px; font-size:0.76rem;">Tolak</button></div>`;
                                 } else if (o.status === 'APPROVED') {
                                     actHtml = `<a href="/order/${esc(o.invoice)}" class="btn btn-primary" style="padding:4px 9px; font-size:0.76rem;">TXT</a>`;
                                 }
-                                return `<tr><td><b>${esc(o.invoice)}</b><br><small style="color:var(--text-muted);">${esc(o.created_at)}</small></td><td><b>${esc(o.username)}</b><br><small style="color:#6ee7b7;">${esc(o.whatsapp)}</small></td><td>${esc(vName)} (${esc(o.qty)})</td><td><b style="color:#38bdf8;">${esc(o.final_total_rp)}</b></td><td>${proofHtml}</td><td><span class="status-pill st-${esc(o.status)}">${esc(o.status)}</span></td><td>${actHtml}</td></tr>`;
+                                return `<tr data-invoice="${esc(o.invoice)}" data-amount="${esc(o.final_total)}"><td><b>${esc(o.invoice)}</b><br><small style="color:var(--text-muted);">${esc(o.created_at)}</small></td><td><b>${esc(o.username)}</b><br><small style="color:#6ee7b7;">${esc(o.whatsapp)}</small></td><td>${esc(vName)} (${esc(o.qty)})</td><td><b style="color:#38bdf8;">${esc(o.final_total_rp)}</b></td><td>${proofHtml}</td><td><span class="status-pill st-${esc(o.status)}" id="pill-${esc(o.invoice)}">${esc(o.status)}</span></td><td id="act-${esc(o.invoice)}">${actHtml}</td></tr>`;
                             }).join('')
                             : '<tr><td colspan="7" style="text-align:center; padding:22px; color:var(--text-muted);">Belum ada pesanan masuk.</td></tr>';
                     }
@@ -2618,7 +2711,7 @@ def admin_panel():
                 } catch (e) {}
             }
 
-            setInterval(refreshAdminRealTime, 8000);
+            setInterval(refreshAdminRealTime, 15000);
         })();
     </script>
     '''
@@ -2890,21 +2983,31 @@ def upload_stock():
     flash(f"Berhasil menambahkan {count} file .txt ke {variants[variant]['name']}!")
     return redirect(url_for('admin_panel'))
 
-@app.route('/admin/approve/<invoice>')
+@app.route('/admin/approve/<invoice>', methods=['GET', 'POST'])
 def approve_order(invoice):
+    is_ajax = request.headers.get('X-Requested-With') == 'XMLHttpRequest' or request.method == 'POST'
     if not admin_unlocked():
-        return redirect(url_for('admin_pin_verify'))
+        return (jsonify({"ok": False, "message": "Sesi admin berakhir."}), 401) if is_ajax else redirect(url_for('admin_pin_verify'))
+
     conn = get_db()
     cur = conn.cursor()
-    variants = get_variants(cur)
-    cur.execute("SELECT * FROM orders WHERE invoice = %s", (invoice,))
+    cur.execute("SELECT invoice, user_id, variant, qty, status FROM orders WHERE invoice = %s", (invoice,))
     order = cur.fetchone()
-    if not order or order['status'] == 'APPROVED':
+    if not order:
         cur.close()
         conn.close()
-        return redirect(url_for('admin_panel'))
+        return (jsonify({"ok": False, "message": "Pesanan tidak ditemukan."}), 404) if is_ajax else redirect(url_for('admin_panel'))
 
-    cur.execute("SELECT id, content FROM stock_files WHERE reserved_invoice = %s ORDER BY id ASC", (invoice,))
+    if order['status'] == 'APPROVED':
+        cur.close()
+        conn.close()
+        return (jsonify({"ok": True, "status": "APPROVED", "message": f"Pesanan {invoice} sudah di-ACC."})) if is_ajax else redirect(url_for('admin_panel'))
+
+    cur.execute("SELECT name FROM variant_configs WHERE slug = %s", (order['variant'],))
+    v_row = cur.fetchone()
+    variant_label = v_row['name'] if v_row else order['variant']
+
+    cur.execute("SELECT content FROM stock_files WHERE reserved_invoice = %s ORDER BY id ASC", (invoice,))
     stock_rows = cur.fetchall()
     individual_files = []
     for idx, r in enumerate(stock_rows, start=1):
@@ -2920,7 +3023,6 @@ def approve_order(invoice):
     delivery_content = "\n".join([item['content'] for item in individual_files])
     txt_summary_label = f"{order['invoice']}-1..{len(individual_files)}.txt" if len(individual_files) > 1 else f"{order['invoice']}-1.txt"
     now_str = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
-    variant_label = variants.get(order['variant'], {}).get('name', order['variant'])
     notif_msg = f"Pesanan {order['invoice']} ({variant_label}, {len(individual_files)} File TXT) approved file siap di unduh."
 
     cur.execute("DELETE FROM stock_files WHERE reserved_invoice = %s", (invoice,))
@@ -2935,10 +3037,24 @@ def approve_order(invoice):
         "INSERT INTO order_notifications (user_id, invoice, variant_name, qty, notif_type, message, created_at) VALUES (%s, %s, %s, %s, 'APPROVED', %s, %s)",
         (order['user_id'], order['invoice'], variant_label, order['qty'], notif_msg, now_str)
     )
+    cur.execute("SELECT COALESCE(SUM(final_total), 0) AS total FROM orders WHERE status = 'APPROVED'")
+    rev_total = int((cur.fetchone() or {}).get('total') or 0)
+    cur.execute("SELECT COUNT(*) AS cnt FROM stock_files WHERE status = 'AVAILABLE'")
+    avail_total = int((cur.fetchone() or {}).get('cnt') or 0)
     conn.commit()
     cur.close()
     conn.close()
-    flash(f"Pesanan {order['invoice']} di-ACC! {len(individual_files)} file TXT siap diunduh.")
+
+    msg = f"Pesanan {order['invoice']} di-ACC! {len(individual_files)} file TXT siap diunduh."
+    if is_ajax:
+        return jsonify({
+            "ok": True,
+            "status": "APPROVED",
+            "message": msg,
+            "total_revenue_rp": format_rp(rev_total),
+            "total_stock": avail_total
+        })
+    flash(msg)
     return redirect(url_for('admin_panel'))
 
 @app.route('/api/notifications')
@@ -2968,29 +3084,50 @@ def api_notifications():
         enriched.append(item)
     return jsonify({"notifications": enriched})
 
-@app.route('/admin/reject/<invoice>')
+@app.route('/admin/reject/<invoice>', methods=['GET', 'POST'])
 def reject_order(invoice):
+    is_ajax = request.headers.get('X-Requested-With') == 'XMLHttpRequest' or request.method == 'POST'
     if not admin_unlocked():
-        return redirect(url_for('admin_pin_verify'))
+        return (jsonify({"ok": False, "message": "Sesi admin berakhir."}), 401) if is_ajax else redirect(url_for('admin_pin_verify'))
+
     conn = get_db()
     cur = conn.cursor()
-    variants = get_variants(cur)
-    cur.execute("SELECT * FROM orders WHERE invoice = %s", (invoice,))
+    cur.execute("SELECT invoice, user_id, variant, qty, status FROM orders WHERE invoice = %s", (invoice,))
     order = cur.fetchone()
-    if order and order['status'] in ['PENDING', 'VERIFYING']:
+    if not order:
+        cur.close()
+        conn.close()
+        return (jsonify({"ok": False, "message": "Pesanan tidak ditemukan."}), 404) if is_ajax else redirect(url_for('admin_panel'))
+
+    if order['status'] in ['PENDING', 'VERIFYING']:
+        cur.execute("SELECT name FROM variant_configs WHERE slug = %s", (order['variant'],))
+        v_row = cur.fetchone()
+        variant_label = v_row['name'] if v_row else order['variant']
+
         cur.execute("UPDATE stock_files SET status = 'AVAILABLE', reserved_invoice = NULL WHERE reserved_invoice = %s", (invoice,))
         cur.execute("UPDATE orders SET status = 'REJECTED' WHERE invoice = %s", (invoice,))
-        variant_label = variants.get(order['variant'], {}).get('name', order['variant'])
         now_str = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
         notif_msg = f"Pesanan {order['invoice']} ({variant_label}, {order['qty']} File) telah dibatalkan / ditolak admin."
         cur.execute(
             "INSERT INTO order_notifications (user_id, invoice, variant_name, qty, notif_type, message, created_at) VALUES (%s, %s, %s, %s, 'CANCELLED', %s, %s)",
             (order['user_id'], order['invoice'], variant_label, order['qty'], notif_msg, now_str)
         )
+        cur.execute("SELECT COUNT(*) AS cnt FROM stock_files WHERE status = 'AVAILABLE'")
+        avail_total = int((cur.fetchone() or {}).get('cnt') or 0)
         conn.commit()
-        flash(f"Pesanan {order['invoice']} ditolak.")
+        cur.close()
+        conn.close()
+
+        msg = f"Pesanan {order['invoice']} ditolak."
+        if is_ajax:
+            return jsonify({"ok": True, "status": "REJECTED", "message": msg, "total_stock": avail_total})
+        flash(msg)
+        return redirect(url_for('admin_panel'))
+
     cur.close()
     conn.close()
+    if is_ajax:
+        return jsonify({"ok": True, "status": order['status'], "message": f"Pesanan {invoice} berstatus {order['status']}."})
     return redirect(url_for('admin_panel'))
 
 if __name__ == '__main__':
