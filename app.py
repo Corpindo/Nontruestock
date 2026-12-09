@@ -5,7 +5,7 @@ import time
 import random
 from collections import defaultdict
 from datetime import datetime, timedelta
-from flask import Flask, request, redirect, url_for, session, send_file, render_template_string, flash
+from flask import Flask, request, redirect, url_for, session, send_file, render_template_string, flash, jsonify
 from werkzeug.utils import secure_filename
 import psycopg
 from psycopg.rows import dict_row
