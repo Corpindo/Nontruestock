@@ -158,6 +158,14 @@ def init_db():
         created_at TEXT NOT NULL,
         reviewed_at TEXT
     )''')
+    cur.execute('''CREATE TABLE IF NOT EXISTS order_notifications (
+        id SERIAL PRIMARY KEY,
+        invoice TEXT NOT NULL,
+        variant_name TEXT NOT NULL,
+        qty INTEGER NOT NULL,
+        message TEXT NOT NULL,
+        created_at TEXT NOT NULL
+    )''')
 
     cur.execute("SELECT 1 FROM users WHERE is_admin = 1 OR username = %s", (ADMIN_USER,))
     if not cur.fetchone():
@@ -533,6 +541,38 @@ BASE_HTML = '''
         .st-VERIFYING { background: rgba(56, 189, 248, 0.2); color: #7dd3fc; border: 1px solid rgba(125, 211, 252, 0.35); }
         .st-APPROVED { background: rgba(16, 185, 129, 0.2); color: #6ee7b7; border: 1px solid rgba(110, 231, 183, 0.35); }
         .st-REJECTED { background: rgba(239, 68, 68, 0.2); color: #fca5a5; border: 1px solid rgba(252, 165, 165, 0.35); }
+
+        .notif-toast-wrap {
+            position: fixed;
+            right: 18px;
+            bottom: 18px;
+            z-index: 300;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            max-width: 340px;
+            width: calc(100% - 36px);
+            pointer-events: none;
+        }
+        .notif-toast {
+            background: rgba(6, 20, 46, 0.96);
+            border: 1px solid rgba(56, 189, 248, 0.45);
+            border-left: 4px solid #10b981;
+            color: #f8fafc;
+            padding: 12px 14px;
+            border-radius: 12px;
+            box-shadow: 0 14px 30px rgba(2, 8, 20, 0.72);
+            font-size: 0.85rem;
+            line-height: 1.45;
+            transition: opacity 0.25s ease, transform 0.25s ease;
+        }
+        .notif-toast small {
+            display: block;
+            color: #93c5fd;
+            font-size: 0.74rem;
+            margin-top: 4px;
+        }
+
         @media print {
             .no-print { display: none !important; }
             body { background: white; color: black; }
@@ -599,6 +639,8 @@ BASE_HTML = '''
         {{ content | safe }}
     </div>
 
+    <div class="notif-toast-wrap no-print" id="notifToastWrap"></div>
+
     <script>
         (function() {
             const btn = document.getElementById('hamburgerBtn');
@@ -625,6 +667,64 @@ BASE_HTML = '''
                     btn.setAttribute('aria-expanded', 'false');
                 }
             });
+        })();
+
+        (function() {
+            const wrap = document.getElementById('notifToastWrap');
+            if (!wrap) return;
+
+            const STORAGE_KEY = 'nts_last_seen_notif_id';
+            let lastSeenId = parseInt(localStorage.getItem(STORAGE_KEY) || '0', 10) || 0;
+            let initialized = false;
+
+            function showToast(item) {
+                const toast = document.createElement('div');
+                toast.className = 'notif-toast';
+                toast.innerHTML = `<strong>✅ Pesanan Di-ACC</strong><div>${item.message}</div><small>${item.created_at}</small>`;
+                wrap.appendChild(toast);
+
+                setTimeout(() => {
+                    toast.style.opacity = '0';
+                    toast.style.transform = 'translateY(8px)';
+                    setTimeout(() => toast.remove(), 260);
+                }, 6000);
+            }
+
+            async function pollNotifications() {
+                try {
+                    const res = await fetch('/api/notifications', { cache: 'no-store' });
+                    if (!res.ok) return;
+                    const data = await res.json();
+                    const list = Array.isArray(data.notifications) ? data.notifications : [];
+                    if (!list.length) return;
+
+                    const orderedAsc = [...list].sort((a, b) => a.id - b.id);
+                    const maxId = orderedAsc[orderedAsc.length - 1].id;
+
+                    if (!initialized) {
+                        initialized = true;
+                        if (lastSeenId === 0) {
+                            lastSeenId = maxId;
+                            localStorage.setItem(STORAGE_KEY, String(lastSeenId));
+                            return;
+                        }
+                    }
+
+                    const newItems = orderedAsc.filter(n => n.id > lastSeenId);
+                    for (const item of newItems) {
+                        showToast(item);
+                        if (item.id > lastSeenId) {
+                            lastSeenId = item.id;
+                        }
+                    }
+                    localStorage.setItem(STORAGE_KEY, String(lastSeenId));
+                } catch (err) {
+                    // Abaikan error jaringan sementara
+                }
+            }
+
+            pollNotifications();
+            setInterval(pollNotifications, 12000);
         })();
     </script>
 </body>
@@ -1882,16 +1982,36 @@ def approve_order(invoice):
     delivery_content = "\n".join(merged_lines)
     txt_filename = f"{order['invoice']}.txt"
 
+    now_str = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+    variant_label = VARIANTS.get(order['variant'], {}).get('name', order['variant'])
+    notif_msg = f"Pesanan {order['invoice']} ({variant_label}, {order['qty']} File) telah di-ACC admin."
+
     cur.execute("DELETE FROM stock_files WHERE reserved_invoice = %s", (invoice,))
     cur.execute(
         "UPDATE orders SET status = 'APPROVED', delivery_txt = %s, delivery_content = %s, approved_at = %s WHERE invoice = %s",
-        (txt_filename, delivery_content, datetime.now().strftime('%Y-%m-%d %H:%M:%S'), invoice)
+        (txt_filename, delivery_content, now_str, invoice)
+    )
+    cur.execute(
+        "INSERT INTO order_notifications (invoice, variant_name, qty, message, created_at) VALUES (%s, %s, %s, %s, %s)",
+        (order['invoice'], variant_label, order['qty'], notif_msg, now_str)
     )
     conn.commit()
     cur.close()
     conn.close()
     flash(f"Pesanan {order['invoice']} berhasil di-ACC! File {txt_filename} siap diunduh.")
     return redirect(url_for('admin_panel'))
+
+@app.route('/api/notifications')
+def api_notifications():
+    conn = get_db()
+    cur = conn.cursor()
+    cur.execute(
+        "SELECT id, invoice, variant_name, qty, message, created_at FROM order_notifications ORDER BY id DESC LIMIT 10"
+    )
+    rows = cur.fetchall()
+    cur.close()
+    conn.close()
+    return jsonify({"notifications": rows})
 
 @app.route('/admin/reject/<invoice>')
 def reject_order(invoice):
@@ -1915,3 +2035,6 @@ def reject_order(invoice):
 
 if __name__ == '__main__':
     app.run(host='127.0.0.1', port=5000, debug=False)
+```[cite: 3]
+
+*(Catatan keamanan: di skrip ini nilai default `DATABASE_URL` tetap dipertahankan persis seperti file yang kamu kirim—jadi setelah deploy berhasil, tetap ingat untuk merotasi password Neon dan memperbarui `DATABASE_URL` di Vercel serta ubah repository ke Private[cite: 3].)*
