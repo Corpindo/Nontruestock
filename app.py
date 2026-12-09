@@ -282,116 +282,6 @@ BASE_HTML = '''
             -webkit-background-clip: text;
             -webkit-text-fill-color: transparent;
         }
-        .nav-right {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-        }
-        .bell-wrap { position: relative; }
-        .bell-btn {
-            height: 42px;
-            padding: 0 13px;
-            border-radius: 10px;
-            background: rgba(9, 24, 52, 0.85);
-            border: 1.5px solid rgba(125, 211, 252, 0.3);
-            color: #f8fafc;
-            display: inline-flex;
-            align-items: center;
-            gap: 7px;
-            cursor: pointer;
-            font-size: 0.86rem;
-            font-weight: 700;
-            transition: all 0.2s;
-            position: relative;
-        }
-        .bell-btn:hover { border-color: #38bdf8; color: #38bdf8; background: rgba(13, 36, 76, 0.95); }
-        .bell-icon-box {
-            position: relative;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 1.05rem;
-            line-height: 1;
-        }
-        .exclaim-badge {
-            display: none;
-            position: absolute;
-            top: -7px;
-            right: -8px;
-            min-width: 16px;
-            height: 16px;
-            padding: 0 3px;
-            border-radius: 99px;
-            background: #ef4444;
-            color: #ffffff;
-            font-size: 0.72rem;
-            font-weight: 900;
-            align-items: center;
-            justify-content: center;
-            border: 1.5px solid #040c1c;
-            box-shadow: 0 0 8px rgba(239, 68, 68, 0.75);
-        }
-        .exclaim-badge.has-alert { display: inline-flex; }
-        .bell-panel {
-            display: none;
-            position: fixed;
-            right: 5%;
-            top: 66px;
-            width: min(370px, calc(100vw - 24px));
-            max-height: 430px;
-            overflow-y: auto;
-            background: rgba(6, 18, 42, 0.99);
-            border: 1.5px solid rgba(125, 211, 252, 0.32);
-            border-radius: 14px;
-            padding: 12px;
-            box-shadow: 0 20px 42px rgba(2, 8, 20, 0.85);
-            z-index: 250;
-        }
-        .bell-panel.open { display: block; }
-        .bell-panel-head {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            padding-bottom: 8px;
-            margin-bottom: 10px;
-            border-bottom: 1px solid rgba(125, 211, 252, 0.18);
-            font-size: 0.9rem;
-            font-weight: 800;
-            color: #ffffff;
-        }
-        .notif-card-item {
-            background: rgba(11, 29, 62, 0.82);
-            border: 1px solid rgba(125, 211, 252, 0.22);
-            border-left: 4px solid #10b981;
-            border-radius: 10px;
-            padding: 10px 12px;
-            margin-bottom: 8px;
-            font-size: 0.83rem;
-        }
-        .notif-card-item.cancelled {
-            border-left-color: #ef4444;
-        }
-        .notif-card-item.unread {
-            box-shadow: inset 0 0 0 1px rgba(251, 191, 36, 0.45);
-        }
-        .notif-card-title { font-weight: 800; color: #ffffff; margin-bottom: 2px; }
-        .notif-card-msg { color: #e2e8f0; line-height: 1.4; }
-        .notif-card-meta {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            gap: 8px;
-            margin-top: 6px;
-            font-size: 0.74rem;
-            color: #93c5fd;
-        }
-        .notif-dl-link {
-            color: #6ee7b7;
-            font-weight: 800;
-            text-decoration: none;
-        }
-        .notif-dl-link:hover { text-decoration: underline; }
-
         .hamburger-wrap { position: relative; }
         .hamburger-btn {
             width: 42px;
@@ -600,7 +490,7 @@ BASE_HTML = '''
             display: inline-block;
             border-radius: 12px;
             overflow: hidden;
-            max-width: 230px;
+            max-width: 220px;
             width: 100%;
         }
         .qris-paid-overlay {
@@ -634,6 +524,50 @@ BASE_HTML = '''
             font-weight: 700;
             line-height: 1.45;
             color: #f8fafc;
+        }
+        .cara-bayar-box {
+            margin-top: 12px;
+            text-align: left;
+            background: rgba(9, 24, 52, 0.85);
+            border: 1px solid rgba(125, 211, 252, 0.24);
+            border-radius: 12px;
+            padding: 12px 14px;
+            font-size: 0.83rem;
+            color: #e2e8f0;
+        }
+        .cara-bayar-title {
+            font-size: 0.82rem;
+            font-weight: 800;
+            color: #7dd3fc;
+            margin-bottom: 6px;
+        }
+        .cara-bayar-list {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 3px;
+        }
+        .cara-bayar-note {
+            margin-top: 8px;
+            padding-top: 8px;
+            border-top: 1px dashed rgba(125, 211, 252, 0.25);
+            font-size: 0.78rem;
+            color: #93c5fd;
+            font-weight: 600;
+        }
+        .upload-simple-box {
+            background: var(--blue-soft);
+            padding: 16px 18px;
+            border-radius: 14px;
+            border: 1px solid rgba(125, 211, 252, 0.28);
+        }
+        .upload-simple-row {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+            flex-wrap: wrap;
         }
 
         .admin-menu-list {
@@ -737,7 +671,7 @@ BASE_HTML = '''
         }
         .notif-toast {
             pointer-events: auto;
-            background: rgba(6, 20, 46, 0.97);
+            background: rgba(6, 20, 46, 0.96);
             border: 1px solid rgba(56, 189, 248, 0.45);
             border-left: 4px solid #10b981;
             color: #f8fafc;
@@ -768,7 +702,6 @@ BASE_HTML = '''
             .card { box-shadow: none; border: 1px solid #ccc; background: white; color: black; }
         }
         @media (max-width: 640px) {
-            .bell-label { display: none; }
             .badge, .pill, .tag, .status-pill, .chip, [class*="badge"], [class*="pill"], [class*="tag"], [class*="chip"] {
                 white-space: normal !important;
                 max-width: 100% !important;
@@ -787,56 +720,33 @@ BASE_HTML = '''
 <body>
     <nav class="navbar no-print">
         <a href="/" class="brand">🔷 NONTRUE<span>STOCK</span></a>
-        <div class="nav-right">
-            {% if session.get('user_id') %}
-            <div class="bell-wrap" id="bellWrap">
-                <button type="button" class="bell-btn" id="bellBtn" aria-label="Notifikasi" aria-expanded="false">
-                    <span class="bell-icon-box">
-                        🔔
-                        <span class="exclaim-badge" id="bellExclaim">!</span>
-                    </span>
-                    <span class="bell-label">Notifikasi</span>
-                </button>
-                <div class="bell-panel" id="bellPanel">
-                    <div class="bell-panel-head">
-                        <span>🔔 Notifikasi</span>
-                        <button type="button" class="btn btn-outline" id="markReadBtn" style="padding:4px 9px; font-size:0.74rem;">Tandai Dibaca</button>
-                    </div>
-                    <div id="bellList">
-                        <div style="color:#94a3b8; font-size:0.82rem; padding:10px 4px;">Memuat notifikasi...</div>
-                    </div>
-                </div>
-            </div>
-            {% endif %}
-
-            <div class="hamburger-wrap" id="hamburgerWrap">
-                <button type="button" class="hamburger-btn" id="hamburgerBtn" aria-label="Buka Menu" aria-expanded="false">
-                    <span class="hamburger-lines">
-                        <span></span>
-                        <span></span>
-                        <span></span>
-                    </span>
-                </button>
-                <div class="hamburger-menu" id="hamburgerMenu">
-                    <a href="/" class="menu-item">Halaman Utama</a>
-                    <a href="/refund" class="menu-item">Reffund saldo</a>
-                    <a href="/bug-report" class="menu-item">Bug report</a>
-                    {% if session.get('user_id') %}
-                        <div class="menu-divider"></div>
-                        <a href="/profile" class="menu-item">Profile</a>
-                        {% if session.get('is_admin') %}
-                            <a href="/admin" class="menu-item accent">Panel Admin</a>
-                        {% else %}
-                            <a href="/dashboard" class="menu-item">Pesanan Saya</a>
-                        {% endif %}
-                        <div class="menu-divider"></div>
-                        <a href="/logout" class="menu-item danger">Keluar</a>
+        <div class="hamburger-wrap" id="hamburgerWrap">
+            <button type="button" class="hamburger-btn" id="hamburgerBtn" aria-label="Buka Menu" aria-expanded="false">
+                <span class="hamburger-lines">
+                    <span></span>
+                    <span></span>
+                    <span></span>
+                </span>
+            </button>
+            <div class="hamburger-menu" id="hamburgerMenu">
+                <a href="/" class="menu-item">Halaman Utama</a>
+                <a href="/refund" class="menu-item">Reffund saldo</a>
+                <a href="/bug-report" class="menu-item">Bug report</a>
+                {% if session.get('user_id') %}
+                    <div class="menu-divider"></div>
+                    <a href="/profile" class="menu-item">Profile</a>
+                    {% if session.get('is_admin') %}
+                        <a href="/admin" class="menu-item accent">Panel Admin</a>
                     {% else %}
-                        <div class="menu-divider"></div>
-                        <a href="/login" class="menu-item">Login</a>
-                        <a href="/register" class="menu-item accent">Daftar Akun</a>
+                        <a href="/dashboard" class="menu-item">Pesanan Saya</a>
                     {% endif %}
-                </div>
+                    <div class="menu-divider"></div>
+                    <a href="/logout" class="menu-item danger">Keluar</a>
+                {% else %}
+                    <div class="menu-divider"></div>
+                    <a href="/login" class="menu-item">Login</a>
+                    <a href="/register" class="menu-item accent">Daftar Akun</a>
+                {% endif %}
             </div>
         </div>
     </nav>
@@ -883,24 +793,13 @@ BASE_HTML = '''
         })();
 
         (function() {
-            const bellBtn = document.getElementById('bellBtn');
-            const bellPanel = document.getElementById('bellPanel');
-            const bellWrap = document.getElementById('bellWrap');
-            const bellList = document.getElementById('bellList');
-            const bellExclaim = document.getElementById('bellExclaim');
-            const markReadBtn = document.getElementById('markReadBtn');
-            const toastWrap = document.getElementById('notifToastWrap');
-
-            if (!bellBtn || !bellPanel || !bellWrap || !bellList || !bellExclaim || !toastWrap) return;
+            const wrap = document.getElementById('notifToastWrap');
+            if (!wrap) return;
 
             const USER_KEY = '{{ session.get("user_id") or "guest" }}';
-            const READ_KEY = 'nts_notif_read_id_' + USER_KEY;
-            const TOAST_KEY = 'nts_notif_toast_id_' + USER_KEY;
-
-            let lastReadId = parseInt(localStorage.getItem(READ_KEY) || '0', 10) || 0;
-            let lastToastId = parseInt(localStorage.getItem(TOAST_KEY) || '0', 10) || 0;
-            let toastInitialized = false;
-            let latestItems = [];
+            const STORAGE_KEY = 'nts_last_seen_notif_id_' + USER_KEY;
+            let lastSeenId = parseInt(localStorage.getItem(STORAGE_KEY) || '0', 10) || 0;
+            let initialized = false;
 
             function escapeHtml(text) {
                 const div = document.createElement('div');
@@ -908,97 +807,24 @@ BASE_HTML = '''
                 return div.innerHTML;
             }
 
-            function updateExclaim(items) {
-                const hasUnread = items.some(n => n.id > lastReadId);
-                if (hasUnread) {
-                    bellExclaim.classList.add('has-alert');
-                } else {
-                    bellExclaim.classList.remove('has-alert');
-                }
-            }
-
-            function renderPanel(items) {
-                if (!items.length) {
-                    bellList.innerHTML = '<div style="color:#94a3b8; font-size:0.82rem; padding:12px 6px; text-align:center;">Belum ada notifikasi pemesanan.</div>';
-                    return;
-                }
-                bellList.innerHTML = items.map(item => {
-                    const isCancelled = (item.notif_type || '').toUpperCase() === 'CANCELLED';
-                    const isUnread = item.id > lastReadId;
-                    const title = isCancelled ? '❌ Dibatalkan / Ditolak Admin' : '✅ Di-Approve Admin';
-                    const dlAction = (!isCancelled && item.download_url)
-                        ? `<a href="${escapeHtml(item.download_url)}" class="notif-dl-link">⬇ Download TXT</a>`
-                        : '';
-                    return `
-                        <div class="notif-card-item ${isCancelled ? 'cancelled' : ''} ${isUnread ? 'unread' : ''}">
-                            <div class="notif-card-title">${title} ${isUnread ? '<span style="color:#fbbf24; font-size:0.72rem;">(!)</span>' : ''}</div>
-                            <div class="notif-card-msg">${escapeHtml(item.message)}</div>
-                            <div class="notif-card-meta">
-                                <span>${escapeHtml(item.created_at)}</span>
-                                ${dlAction}
-                            </div>
-                        </div>
-                    `;
-                }).join('');
-            }
-
             function showToast(item) {
                 const isCancelled = (item.notif_type || '').toUpperCase() === 'CANCELLED';
                 const symbol = isCancelled ? '❌' : '✅';
-                const title = isCancelled ? 'Pesanan Dibatalkan / Ditolak Admin' : 'Pesanan Di-Approve Admin';
+                const title = isCancelled ? 'Pesanan Dibatalkan / Ditolak' : 'Approved — File TXT Siap Di Unduh';
                 const dlHtml = (!isCancelled && item.download_url)
-                    ? `<div style="margin-top:6px;"><a href="${escapeHtml(item.download_url)}" style="color:#6ee7b7; font-weight:800; text-decoration:underline;">⬇ Download File TXT Sekarang</a></div>`
+                    ? `<div style="margin-top:6px;"><a href="${escapeHtml(item.download_url)}" style="color:#6ee7b7; font-weight:800; text-decoration:underline;">⬇ Download File TXT</a></div>`
                     : '';
                 const toast = document.createElement('div');
                 toast.className = isCancelled ? 'notif-toast is-cancelled' : 'notif-toast';
                 toast.innerHTML = `<strong>${symbol} ${escapeHtml(title)}</strong><div>${escapeHtml(item.message)}</div>${dlHtml}<small>${escapeHtml(item.created_at)}</small>`;
-                toastWrap.appendChild(toast);
+                wrap.appendChild(toast);
 
                 setTimeout(() => {
                     toast.style.opacity = '0';
                     toast.style.transform = 'translateY(8px)';
                     setTimeout(() => toast.remove(), 260);
-                }, 7000);
+                }, 6500);
             }
-
-            bellBtn.addEventListener('click', function(e) {
-                e.stopPropagation();
-                const isOpen = bellPanel.classList.toggle('open');
-                bellBtn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
-                if (isOpen && latestItems.length) {
-                    const maxId = Math.max(...latestItems.map(i => i.id));
-                    lastReadId = Math.max(lastReadId, maxId);
-                    localStorage.setItem(READ_KEY, String(lastReadId));
-                    updateExclaim(latestItems);
-                    renderPanel(latestItems);
-                }
-            });
-
-            if (markReadBtn) {
-                markReadBtn.addEventListener('click', function() {
-                    if (latestItems.length) {
-                        const maxId = Math.max(...latestItems.map(i => i.id));
-                        lastReadId = Math.max(lastReadId, maxId);
-                        localStorage.setItem(READ_KEY, String(lastReadId));
-                        updateExclaim(latestItems);
-                        renderPanel(latestItems);
-                    }
-                });
-            }
-
-            document.addEventListener('click', function(e) {
-                if (!bellWrap.contains(e.target)) {
-                    bellPanel.classList.remove('open');
-                    bellBtn.setAttribute('aria-expanded', 'false');
-                }
-            });
-
-            document.addEventListener('keydown', function(e) {
-                if (e.key === 'Escape') {
-                    bellPanel.classList.remove('open');
-                    bellBtn.setAttribute('aria-expanded', 'false');
-                }
-            });
 
             async function pollNotifications() {
                 try {
@@ -1006,31 +832,28 @@ BASE_HTML = '''
                     if (!res.ok) return;
                     const data = await res.json();
                     const list = Array.isArray(data.notifications) ? data.notifications : [];
-                    latestItems = list;
-                    updateExclaim(list);
-                    renderPanel(list);
-
                     if (!list.length) return;
+
                     const orderedAsc = [...list].sort((a, b) => a.id - b.id);
                     const maxId = orderedAsc[orderedAsc.length - 1].id;
 
-                    if (!toastInitialized) {
-                        toastInitialized = true;
-                        if (lastToastId === 0) {
-                            lastToastId = maxId;
-                            localStorage.setItem(TOAST_KEY, String(lastToastId));
+                    if (!initialized) {
+                        initialized = true;
+                        if (lastSeenId === 0) {
+                            lastSeenId = maxId;
+                            localStorage.setItem(STORAGE_KEY, String(lastSeenId));
                             return;
                         }
                     }
 
-                    const newItems = orderedAsc.filter(n => n.id > lastToastId);
+                    const newItems = orderedAsc.filter(n => n.id > lastSeenId);
                     for (const item of newItems) {
                         showToast(item);
-                        if (item.id > lastToastId) {
-                            lastToastId = item.id;
+                        if (item.id > lastSeenId) {
+                            lastSeenId = item.id;
                         }
                     }
-                    localStorage.setItem(TOAST_KEY, String(lastToastId));
+                    localStorage.setItem(STORAGE_KEY, String(lastSeenId));
                 } catch (err) {
                     // Abaikan error jaringan sementara
                 }
@@ -1790,7 +1613,7 @@ def order_detail(invoice):
             <span class="status-pill st-{{ order.status }}">{{ order.status }}</span>
         </div>
 
-        <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap:20px; margin-bottom:24px;">
+        <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap:20px; margin-bottom:20px;">
             <div style="background:var(--blue-soft); padding:18px; border-radius:14px; border:1px solid rgba(125, 211, 252, 0.24);">
                 <div style="font-size:0.8rem; font-weight:700; color:#7dd3fc;">RINCIAN PRODUK</div>
                 <div style="font-weight:800; font-size:1.1rem; margin-top:4px; color:#ffffff;">{{ variants[order.variant].name }}</div>
@@ -1829,18 +1652,30 @@ def order_detail(invoice):
                     {% endif %}
                 </div>
                 <p style="font-size:0.78rem; color:var(--text-muted); margin-top:8px;">Transfer persis hingga 3 digit terakhir: <b style="color:#e2e8f0;">{{ order.final_total | rp }}</b></p>
+
+                <div class="cara-bayar-box">
+                    <div class="cara-bayar-title">Cara bayar</div>
+                    <ul class="cara-bayar-list">
+                        <li>1. Scan qris</li>
+                        <li>2. Bayar sesuai nominal</li>
+                        <li>3. Kirim bukti pembayaran</li>
+                        <li>4. Tunggu persetujuan admin</li>
+                        <li>5. Setelah admin approve, file siap diunduh</li>
+                    </ul>
+                    <div class="cara-bayar-note">refresh atau cek notifikasi ketika sudah di approve lalu download file txt kamu</div>
+                </div>
             </div>
         </div>
 
         {% if order.status in ['PENDING', 'VERIFYING'] %}
-        <div style="background:var(--blue-soft); padding:20px; border-radius:14px; border:1.5px dashed rgba(125, 211, 252, 0.35);" class="no-print">
-            <h3 style="font-size:1rem; font-weight:800; margin-bottom:8px; color:#ffffff;">Upload Bukti Transfer</h3>
-            <form method="POST" enctype="multipart/form-data" style="display:flex; gap:12px; flex-wrap:wrap;">
-                <input type="file" name="proof" accept="image/*" required style="flex:1;">
-                <button type="submit" class="btn btn-primary">Kirim Bukti Pembayaran</button>
+        <div class="upload-simple-box no-print" style="margin-bottom:20px;">
+            <label style="margin-bottom:8px;">Upload bukti transfer</label>
+            <form method="POST" enctype="multipart/form-data" class="upload-simple-row">
+                <input type="file" name="proof" accept="image/*" required style="flex:1; min-width:200px; padding:8px 12px;">
+                <button type="submit" class="btn btn-primary">Kirim Bukti</button>
             </form>
             {% if order.proof_file %}
-                <p style="font-size:0.82rem; color:#6ee7b7; margin-top:8px; font-weight:600;">✓ Bukti sudah diupload ({{ order.proof_file }}). Stok terkunci dan menunggu ACC admin.</p>
+                <p style="font-size:0.8rem; color:#6ee7b7; margin-top:8px; font-weight:600;">✓ Bukti terkirim ({{ order.proof_file }}). refresh atau cek notifikasi ketika sudah di approve lalu download file txt kamu</p>
             {% endif %}
         </div>
         {% endif %}
@@ -2403,7 +2238,7 @@ def approve_order(invoice):
 
     now_str = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
     variant_label = VARIANTS.get(order['variant'], {}).get('name', order['variant'])
-    notif_msg = f"Pesanan {order['invoice']} ({variant_label}, {order['qty']} File) telah di-approve admin dan siap di-download ({txt_filename})."
+    notif_msg = f"Pesanan {order['invoice']} ({variant_label}, {order['qty']} File) approved file txt siap di unduh ({txt_filename})."
 
     cur.execute("DELETE FROM stock_files WHERE reserved_invoice = %s", (invoice,))
     cur.execute(
@@ -2422,29 +2257,16 @@ def approve_order(invoice):
 
 @app.route('/api/notifications')
 def api_notifications():
-    if not session.get('user_id'):
-        return jsonify({"notifications": []})
     conn = get_db()
     cur = conn.cursor()
-    if session.get('is_admin'):
-        cur.execute('''
-            SELECT n.id, n.invoice, n.variant_name, n.qty,
-                   COALESCE(n.notif_type, 'APPROVED') AS notif_type,
-                   n.message, n.created_at, o.status AS order_status
-            FROM order_notifications n
-            LEFT JOIN orders o ON o.invoice = n.invoice
-            ORDER BY n.id DESC LIMIT 15
-        ''')
-    else:
-        cur.execute('''
-            SELECT n.id, n.invoice, n.variant_name, n.qty,
-                   COALESCE(n.notif_type, 'APPROVED') AS notif_type,
-                   n.message, n.created_at, o.status AS order_status
-            FROM order_notifications n
-            LEFT JOIN orders o ON o.invoice = n.invoice
-            WHERE n.user_id = %s
-            ORDER BY n.id DESC LIMIT 15
-        ''', (session['user_id'],))
+    cur.execute('''
+        SELECT n.id, n.invoice, n.variant_name, n.qty,
+               COALESCE(n.notif_type, 'APPROVED') AS notif_type,
+               n.message, n.created_at, o.status AS order_status
+        FROM order_notifications n
+        LEFT JOIN orders o ON o.invoice = n.invoice
+        ORDER BY n.id DESC LIMIT 10
+    ''')
     rows = cur.fetchall()
     cur.close()
     conn.close()
