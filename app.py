@@ -163,9 +163,11 @@ def init_db():
         invoice TEXT NOT NULL,
         variant_name TEXT NOT NULL,
         qty INTEGER NOT NULL,
+        notif_type TEXT DEFAULT 'APPROVED',
         message TEXT NOT NULL,
         created_at TEXT NOT NULL
     )''')
+    cur.execute("ALTER TABLE order_notifications ADD COLUMN IF NOT EXISTS notif_type TEXT DEFAULT 'APPROVED'")
 
     cur.execute("SELECT 1 FROM users WHERE is_admin = 1 OR username = %s", (ADMIN_USER,))
     if not cur.fetchone():
@@ -550,7 +552,7 @@ BASE_HTML = '''
             display: flex;
             flex-direction: column;
             gap: 10px;
-            max-width: 340px;
+            max-width: 350px;
             width: calc(100% - 36px);
             pointer-events: none;
         }
@@ -566,11 +568,18 @@ BASE_HTML = '''
             line-height: 1.45;
             transition: opacity 0.25s ease, transform 0.25s ease;
         }
+        .notif-toast.is-cancelled {
+            border-left-color: #ef4444;
+            border-color: rgba(248, 113, 113, 0.45);
+        }
         .notif-toast small {
             display: block;
             color: #93c5fd;
             font-size: 0.74rem;
             margin-top: 4px;
+        }
+        .notif-toast.is-cancelled small {
+            color: #fca5a5;
         }
 
         @media print {
@@ -677,10 +686,19 @@ BASE_HTML = '''
             let lastSeenId = parseInt(localStorage.getItem(STORAGE_KEY) || '0', 10) || 0;
             let initialized = false;
 
+            function escapeHtml(text) {
+                const div = document.createElement('div');
+                div.textContent = text == null ? '' : String(text);
+                return div.innerHTML;
+            }
+
             function showToast(item) {
+                const isCancelled = (item.notif_type || '').toUpperCase() === 'CANCELLED';
+                const symbol = isCancelled ? '❌' : '✅';
+                const title = isCancelled ? 'Pesanan Dibatalkan / Ditolak' : 'Pesanan Di-ACC';
                 const toast = document.createElement('div');
-                toast.className = 'notif-toast';
-                toast.innerHTML = `<strong>✅ Pesanan Di-ACC</strong><div>${item.message}</div><small>${item.created_at}</small>`;
+                toast.className = isCancelled ? 'notif-toast is-cancelled' : 'notif-toast';
+                toast.innerHTML = `<strong>${symbol} ${escapeHtml(title)}</strong><div>${escapeHtml(item.message)}</div><small>${escapeHtml(item.created_at)}</small>`;
                 wrap.appendChild(toast);
 
                 setTimeout(() => {
@@ -1984,7 +2002,7 @@ def approve_order(invoice):
 
     now_str = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
     variant_label = VARIANTS.get(order['variant'], {}).get('name', order['variant'])
-    notif_msg = f"Pesanan {order['invoice']} ({variant_label}, {order['qty']} File) telah di-ACC admin."
+    notif_msg = f"Pesanan {order['invoice']} ({variant_label}, {order['qty']} File) telah di-ACC / di-approve admin."
 
     cur.execute("DELETE FROM stock_files WHERE reserved_invoice = %s", (invoice,))
     cur.execute(
@@ -1992,7 +2010,7 @@ def approve_order(invoice):
         (txt_filename, delivery_content, now_str, invoice)
     )
     cur.execute(
-        "INSERT INTO order_notifications (invoice, variant_name, qty, message, created_at) VALUES (%s, %s, %s, %s, %s)",
+        "INSERT INTO order_notifications (invoice, variant_name, qty, notif_type, message, created_at) VALUES (%s, %s, %s, 'APPROVED', %s, %s)",
         (order['invoice'], variant_label, order['qty'], notif_msg, now_str)
     )
     conn.commit()
@@ -2006,7 +2024,7 @@ def api_notifications():
     conn = get_db()
     cur = conn.cursor()
     cur.execute(
-        "SELECT id, invoice, variant_name, qty, message, created_at FROM order_notifications ORDER BY id DESC LIMIT 10"
+        "SELECT id, invoice, variant_name, qty, COALESCE(notif_type, 'APPROVED') AS notif_type, message, created_at FROM order_notifications ORDER BY id DESC LIMIT 10"
     )
     rows = cur.fetchall()
     cur.close()
@@ -2027,6 +2045,13 @@ def reject_order(invoice):
             (invoice,)
         )
         cur.execute("UPDATE orders SET status = 'REJECTED' WHERE invoice = %s", (invoice,))
+        variant_label = VARIANTS.get(order['variant'], {}).get('name', order['variant'])
+        now_str = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+        notif_msg = f"Pesanan {order['invoice']} ({variant_label}, {order['qty']} File) telah dibatalkan / ditolak admin."
+        cur.execute(
+            "INSERT INTO order_notifications (invoice, variant_name, qty, notif_type, message, created_at) VALUES (%s, %s, %s, 'CANCELLED', %s, %s)",
+            (order['invoice'], variant_label, order['qty'], notif_msg, now_str)
+        )
         conn.commit()
         flash(f"Pesanan {order['invoice']} ditolak dan stok file dikembalikan ke etalase.")
     cur.close()
