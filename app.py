@@ -2035,6 +2035,3 @@ def reject_order(invoice):
 
 if __name__ == '__main__':
     app.run(host='127.0.0.1', port=5000, debug=False)
-```[cite: 3]
-
-*(Catatan keamanan: di skrip ini nilai default `DATABASE_URL` tetap dipertahankan persis seperti file yang kamu kirim—jadi setelah deploy berhasil, tetap ingat untuk merotasi password Neon dan memperbarui `DATABASE_URL` di Vercel serta ubah repository ke Private[cite: 3].)*
