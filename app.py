@@ -4,6 +4,7 @@ import io
 import time
 import json
 import random
+import zipfile
 from collections import defaultdict
 from datetime import datetime, timedelta
 from flask import Flask, request, redirect, url_for, session, send_file, render_template_string, flash, jsonify
@@ -40,7 +41,7 @@ DEFAULT_VARIANTS = {
         'badge': 'BULK PACK',
         'price': 10000,
         'lines': '1.000 Data / File (.txt)',
-        'desc': 'Nontrue non fresh, 1 file berisi 1000 data akun. (Tidak 100% valid)'
+        'desc': 'Nontrue non fresh, 1 file berisi 1000 data akun. (Tidak valid 100% valid)'
     },
     'valid': {
         'name': 'Nontrue all valid (100% valid)',
@@ -138,9 +139,11 @@ def init_db():
             proof_mime TEXT,
             delivery_txt TEXT,
             delivery_content TEXT,
+            delivery_files_json TEXT,
             created_at TEXT NOT NULL,
             approved_at TEXT
         )''')
+        cur.execute("ALTER TABLE orders ADD COLUMN IF NOT EXISTS delivery_files_json TEXT")
         cur.execute('''CREATE TABLE IF NOT EXISTS password_logs (
             id SERIAL PRIMARY KEY,
             user_id INTEGER NOT NULL,
@@ -246,6 +249,23 @@ app.jinja_env.filters['rp'] = format_rp
 
 def admin_unlocked():
     return bool(session.get('user_id') and session.get('is_admin') and session.get('admin_pin_ok'))
+
+def parse_delivery_files(order):
+    raw_json = order.get('delivery_files_json')
+    if raw_json:
+        try:
+            parsed = json.loads(raw_json)
+            if isinstance(parsed, list) and parsed:
+                return parsed
+        except Exception:
+            pass
+    if order.get('delivery_content'):
+        return [{
+            'index': 1,
+            'filename': order.get('delivery_txt') or f"{order.get('invoice', 'order')}.txt",
+            'content': order['delivery_content']
+        }]
+    return []
 
 def get_password_cooldown_status(last_pw_change_str):
     if not last_pw_change_str:
@@ -661,6 +681,20 @@ BASE_HTML = '''
         }
         .approved-notif-title { color: #6ee7b7; font-weight: 800; font-size: 1.05rem; margin-bottom: 4px; }
         .approved-notif-sub { font-size: 0.86rem; color: #d1fae5; margin-bottom: 12px; }
+        .dl-file-chip {
+            background: rgba(5, 15, 34, 0.72);
+            border: 1px solid rgba(110, 231, 183, 0.35);
+            color: #ecfdf5;
+            padding: 6px 11px;
+            border-radius: 9px;
+            font-size: 0.79rem;
+            font-weight: 700;
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+        }
+        .dl-file-chip:hover { border-color: #6ee7b7; background: rgba(16, 185, 129, 0.22); }
 
         .admin-menu-list {
             display: flex;
@@ -1043,10 +1077,10 @@ def index():
     <div class="hero">
         <div class="hero-header">
             <h1>NONTRUE LOG DATA AKUN ROBLOX.<br>Cepat, Aman &amp; Otomatis</h1>
-            <p>Pilih varian stok file (.txt), bayar sesuai nominal + kode unik QRIS, dan unduh file TXT otomatis setelah di-ACC admin.</p>
+            <p>Pilih varian stok file (.txt), scan QRIS &amp; kirim bukti pembayaran untuk mengunci stok dan masuk antrean PENDING, lalu unduh file TXT otomatis setelah di-ACC admin.</p>
             <div class="hero-steps">
-                <div class="step-pill">01. Pilih Varian &amp; Lock Stok</div>
-                <div class="step-pill">02. Scan QRIS + Kode Unik</div>
+                <div class="step-pill">01. Pilih Varian &amp; Scan QRIS</div>
+                <div class="step-pill">02. Kirim Bukti &amp; Lock Stok (PENDING)</div>
                 <div class="step-pill">03. ACC Admin &amp; Unduh File TXT</div>
             </div>
         </div>
@@ -1055,7 +1089,7 @@ def index():
             <div class="dupe-box">
                 <div style="font-size:0.78rem; color:#93c5fd; font-weight:800;">ANTI DUPE FILE</div>
                 <div style="font-size:1.08rem; font-weight:800; margin-top:4px;">Tidak akan dupe file dengan pembeli lain</div>
-                <div style="font-size:0.84rem; color:#e2e8f0; margin-top:6px;">Setiap file stok langsung dikunci saat checkout dan dihapus dari stock setelah terjual.</div>
+                <div style="font-size:0.84rem; color:#e2e8f0; margin-top:6px;">File stok dikunci saat bukti pembayaran dikirim dan dihapus dari stok tersedia setelah di-ACC.</div>
             </div>
             <div class="dupe-box">
                 <div style="font-size:0.78rem; color:#93c5fd; font-weight:800;">AKSES AKUN</div>
@@ -1118,16 +1152,16 @@ def index():
             <h3 style="font-size:1.2rem; font-weight:800; color:var(--navy);">Penjelasan Umum Ress Nontrue</h3>
             <ul class="info-list">
                 <li><b>Apa itu Data Ress Nontrue?</b>Kumpulan log data akun Roblox yang disusun rapi dalam format teks per baris di dalam file <code>.txt</code> sesuai paket variannya.</li>
-                <li><b>Sistem 1 File = 1 Pembeli (Anti Dupe)</b>Begitu kamu checkout, file langsung dikunci pada invoice pesanan sehingga tidak terserobot antrean pembeli lain.</li>
-                <li><b>Kode Unik 3 Digit</b>Setiap invoice mendapat tambahan kode unik otomatis untuk memudahkan pencocokan mutasi pembayaran.</li>
+                <li><b>Lock Stok Setelah Bukti Dikirim</b>Saat kamu scan QRIS dan mengirim bukti bayar, invoice dibuat dan stok langsung dikunci otomatis ke status <code>PENDING</code> agar tidak terserobot pembeli lain.</li>
+                <li><b>1 File Pesanan = 1 File .txt</b>Jika pesan 5 file, kamu akan menerima 5 file <code>.txt</code> terpisah (masing-masing sesuai isi file paketnya).</li>
             </ul>
         </div>
         <div class="card" style="justify-content:flex-start;">
             <span class="badge">KEAMANAN TRANSAKSI</span>
             <h3 style="font-size:1.2rem; font-weight:800; color:var(--navy);">Verified Payment &amp; Bug report</h3>
             <ul class="info-list">
-                <li><b>Wajib ACC Admin Terlebih Dahulu</b>Upload bukti transfer belum otomatis membuka file. Admin akan mengecek kesesuaian nominal dan bukti bayar terlebih dahulu.</li>
-                <li><b>Auto-Rename File TXT (PSN-Kode.txt)</b>Begitu di-ACC, file stok otomatis diproses menjadi file <code>.txt</code> bernama sesuai kode invoice acak dan siap diunduh.</li>
+                <li><b>Wajib ACC Admin Terlebih Dahulu</b>Admin akan mengecek kesesuaian nominal dan bukti transfer sebelum membuka akses unduhan file.</li>
+                <li><b>File TXT Per Item (PSN-Kode-1.txt, dst.)</b>Begitu di-ACC, setiap file yang kamu pesan siap diunduh satu per satu maupun sekaligus.</li>
                 <li><b>Bug report &amp; Kontak CS</b>Jika menemukan bug atau kendala, buka menu <a href="/bug-report" style="color:#38bdf8; font-weight:700;">Bug report</a> atau <a href="/cs-chat" style="color:#38bdf8; font-weight:700;">Kontak CS / Chat</a>.</li>
             </ul>
         </div>
@@ -1614,8 +1648,8 @@ def checkout():
     if not session.get('user_id'):
         flash("Silakan masuk atau daftar akun terlebih dahulu sebelum membeli.")
         return redirect(url_for('login'))
-    if is_rate_limited(f"checkout:{session['user_id']}", limit=10, window_sec=60):
-        flash("Terlalu banyak checkout dalam 1 menit.")
+    if is_rate_limited(f"checkout:{session['user_id']}", limit=15, window_sec=60):
+        flash("Terlalu banyak percobaan checkout dalam 1 menit.")
         return redirect(url_for('index'))
 
     variant = request.form.get('variant')
@@ -1627,35 +1661,166 @@ def checkout():
     conn = get_db()
     cur = conn.cursor()
     variants = get_variants(cur)
+    stocks = get_stock_counts(cur, variants)
+    cur.close()
+    conn.close()
+
+    if variant not in variants or qty < 1 or qty > 100:
+        return redirect(url_for('index'))
+    if stocks.get(variant, 0) < qty:
+        flash(f"Stok tersedia hanya {stocks.get(variant, 0)} file.")
+        return redirect(url_for('index'))
+
+    # Belum membuat order PENDING dan belum mengunci stok sampai bukti transfer dikirim.
+    unique_code = random.randint(101, 999)
+    base_total = variants[variant]['price'] * qty
+    final_total = base_total + unique_code
+    variant_info = variants[variant]
+    qris_exists = os.path.exists(os.path.join(STATIC_DIR, 'qris.png'))
+
+    html = '''
+    <div style="max-width:740px; margin:0 auto;" class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1.5px solid rgba(125, 211, 252, 0.22); padding-bottom:14px; margin-bottom:18px;">
+            <div>
+                <span style="font-size:0.78rem; font-weight:700; color:var(--text-muted);">PEMBAYARAN QRIS (BELUM MASUK ANTREAN PENDING)</span>
+                <h2 style="font-size:1.45rem; font-weight:800; color:var(--navy);">Scan QRIS &amp; Kirim Bukti</h2>
+            </div>
+            <span class="status-pill st-VERIFYING">MENUNGGU BUKTI</span>
+        </div>
+
+        <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap:18px; margin-bottom:18px;">
+            <div style="background:var(--blue-soft); padding:16px; border-radius:14px; border:1px solid rgba(125, 211, 252, 0.24);">
+                <div style="font-size:0.78rem; font-weight:700; color:#7dd3fc;">RINCIAN PRODUK</div>
+                <div style="font-weight:800; font-size:1.08rem; margin-top:4px; color:#ffffff;">{{ variant_info.name }}</div>
+                <div style="font-size:0.86rem; color:var(--text-muted);">{{ variant_info.lines }} ({{ qty }} file terpisah)</div>
+                <hr style="border:none; border-top:1px dashed rgba(125, 211, 252, 0.28); margin:12px 0;">
+                <div style="display:flex; justify-content:space-between; font-size:0.88rem;"><span>Jumlah ({{ qty }} file):</span><b>{{ base_total | rp }}</b></div>
+                <div style="display:flex; justify-content:space-between; font-size:0.88rem; color:var(--cyan);"><span>Kode Unik:</span><b>+ Rp {{ unique_code }}</b></div>
+                <div style="display:flex; justify-content:space-between; font-size:1.12rem; margin-top:10px; color:#ffffff;"><span><b>TOTAL TRANSFER:</b></span><b style="color:#38bdf8;">{{ final_total | rp }}</b></div>
+                <p style="font-size:0.78rem; color:#93c5fd; margin-top:12px; line-height:1.45;">
+                    Invoice &amp; lock stok baru dibuat setelah kamu mengirim bukti pembayaran. Pesanan akan langsung masuk status <b>PENDING</b> untuk dicek admin.
+                </p>
+            </div>
+
+            <div style="text-align:center; background:var(--blue-soft); padding:16px; border-radius:14px; border:1px solid rgba(125, 211, 252, 0.24);">
+                <div style="font-size:0.83rem; font-weight:800; margin-bottom:10px; color:#ffffff;">SCAN QRIS PEMBAYARAN</div>
+                <div class="qris-stage">
+                    {% if qris_exists %}
+                        <img src="/static/qris.png" alt="QRIS" style="width:100%; max-width:220px; display:block; border-radius:10px;">
+                    {% else %}
+                        <div style="padding:28px 12px; background:rgba(239, 68, 68, 0.18); color:#fecaca; border-radius:10px; font-size:0.8rem;">File <b>static/qris.png</b> belum tersedia.</div>
+                    {% endif %}
+                </div>
+                <p style="font-size:0.78rem; color:var(--text-muted); margin-top:8px;">Nominal: <b style="color:#e2e8f0;">{{ final_total | rp }}</b></p>
+                <div class="cara-bayar-box">
+                    <div class="cara-bayar-title">Cara bayar</div>
+                    <ul class="cara-bayar-list">
+                        <li>1. Scan qris</li>
+                        <li>2. Bayar sesuai nominal + kode unik</li>
+                        <li>3. Kirim bukti pembayaran (otomatis lock stok &amp; masuk PENDING)</li>
+                        <li>4. Tunggu persetujuan admin</li>
+                        <li>5. Setelah admin approve, file TXT siap diunduh</li>
+                    </ul>
+                    <div class="cara-bayar-note">Jika tidak di approve dalam 1x24 jam, uang akan sepenuhnya kembali. buka menu kontak cs atau reffund saldo jika hal ini terjadi</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="upload-simple-box no-print">
+            <label style="margin-bottom:8px;">Upload bukti transfer &amp; konfirmasi pesanan (Lock Stok + PENDING)</label>
+            <form action="/checkout/submit" method="POST" enctype="multipart/form-data" class="upload-simple-row">
+                <input type="hidden" name="variant" value="{{ variant }}">
+                <input type="hidden" name="qty" value="{{ qty }}">
+                <input type="hidden" name="unique_code" value="{{ unique_code }}">
+                <input type="file" name="proof" accept="image/*" required style="flex:1; min-width:200px; padding:8px 12px;">
+                <button type="submit" class="btn btn-primary">Kirim Bukti &amp; Lock Stok</button>
+            </form>
+        </div>
+    </div>
+    '''
+    return render_page(
+        html,
+        variant=variant,
+        qty=qty,
+        unique_code=unique_code,
+        base_total=base_total,
+        final_total=final_total,
+        variant_info=variant_info,
+        qris_exists=qris_exists
+    )
+
+@app.route('/checkout/submit', methods=['POST'])
+def checkout_submit():
+    if not session.get('user_id'):
+        flash("Silakan masuk atau daftar akun terlebih dahulu.")
+        return redirect(url_for('login'))
+
+    variant = request.form.get('variant', '').strip()
+    try:
+        qty = int(request.form.get('qty', 1))
+        unique_code = int(request.form.get('unique_code', 0))
+    except ValueError:
+        qty = 1
+        unique_code = 0
+
+    if unique_code < 101 or unique_code > 999:
+        unique_code = random.randint(101, 999)
+
+    proof_file_obj = request.files.get('proof')
+    if not proof_file_obj or not proof_file_obj.filename:
+        flash("Silakan pilih file bukti pembayaran terlebih dahulu.")
+        return redirect(url_for('index'))
+
+    ext = os.path.splitext(proof_file_obj.filename)[1].lower()
+    if ext not in {'.png', '.jpg', '.jpeg', '.webp'}:
+        flash("Format bukti harus gambar (.png, .jpg, .jpeg, .webp).")
+        return redirect(url_for('index'))
+
+    proof_bytes = proof_file_obj.read()
+    proof_mime = proof_file_obj.mimetype or 'image/png'
+
+    conn = get_db()
+    cur = conn.cursor()
+    variants = get_variants(cur)
     if variant not in variants or qty < 1 or qty > 100:
         cur.close()
         conn.close()
         return redirect(url_for('index'))
 
-    cur.execute("SELECT id FROM stock_files WHERE variant = %s AND status = 'AVAILABLE' ORDER BY id ASC LIMIT %s FOR UPDATE", (variant, qty))
+    cur.execute(
+        "SELECT id FROM stock_files WHERE variant = %s AND status = 'AVAILABLE' ORDER BY id ASC LIMIT %s FOR UPDATE",
+        (variant, qty)
+    )
     selected_rows = cur.fetchall()
     if len(selected_rows) < qty:
         cur.close()
         conn.close()
-        flash(f"Stok tersisa hanya {len(selected_rows)} file.")
+        flash(f"Maaf, stok tersisa hanya {len(selected_rows)} file saat bukti dikirim.")
         return redirect(url_for('index'))
 
     invoice = generate_psn_code(cur)
     selected_ids = [r['id'] for r in selected_rows]
-    cur.execute("UPDATE stock_files SET status = 'RESERVED', reserved_invoice = %s WHERE id = ANY(%s)", (invoice, selected_ids))
+    cur.execute(
+        "UPDATE stock_files SET status = 'RESERVED', reserved_invoice = %s WHERE id = ANY(%s)",
+        (invoice, selected_ids)
+    )
 
     base_total = variants[variant]['price'] * qty
-    unique_code = random.randint(101, 999)
     final_total = base_total + unique_code
+    saved_proof_name = secure_filename(f"{invoice}_bukti{ext}")
 
     cur.execute('''INSERT INTO orders
-        (invoice, user_id, username, whatsapp, variant, qty, base_total, unique_code, final_total, status, created_at)
-        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, 'PENDING', %s)''',
+        (invoice, user_id, username, whatsapp, variant, qty, base_total, unique_code, final_total,
+         status, proof_file, proof_data, proof_mime, created_at)
+        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, 'PENDING', %s, %s, %s, %s)''',
         (invoice, session['user_id'], session['username'], session['whatsapp'], variant, qty,
-         base_total, unique_code, final_total, datetime.now().strftime('%Y-%m-%d %H:%M:%S')))
+         base_total, unique_code, final_total, saved_proof_name, bytes(proof_bytes),
+         proof_mime, datetime.now().strftime('%Y-%m-%d %H:%M:%S')))
     conn.commit()
     cur.close()
     conn.close()
+
+    flash(f"Bukti terkirim! Invoice {invoice} dibuat, stok dikunci, dan masuk status PENDING.")
     return redirect(url_for('order_detail', invoice=invoice))
 
 @app.route('/order/<invoice>', methods=['GET', 'POST'])
@@ -1685,20 +1850,21 @@ def order_detail(invoice):
             filename = secure_filename(f"{invoice}_bukti{ext}")
             proof_bytes = file.read()
             cur.execute(
-                "UPDATE orders SET proof_file = %s, proof_data = %s, proof_mime = %s, status = 'VERIFYING' WHERE invoice = %s",
+                "UPDATE orders SET proof_file = %s, proof_data = %s, proof_mime = %s WHERE invoice = %s",
                 (filename, bytes(proof_bytes), file.mimetype or 'image/png', invoice)
             )
             conn.commit()
             cur.close()
             conn.close()
-            flash("Bukti terkirim! Menunggu pengecekan admin.")
+            flash("Bukti pembayaran diperbarui! Status tetap PENDING menunggu pengecekan admin.")
             return redirect(url_for('order_detail', invoice=invoice))
 
     cur.close()
     conn.close()
     qris_exists = os.path.exists(os.path.join(STATIC_DIR, 'qris.png'))
-    qris_paid_overlay = bool(order['proof_file'] or order['status'] in ('VERIFYING', 'APPROVED'))
+    qris_paid_overlay = bool(order['proof_file'] or order['status'] in ('PENDING', 'VERIFYING', 'APPROVED'))
     variant_info = variants.get(order['variant'], {'name': order['variant'], 'lines': 'File (.txt)'})
+    delivery_files = parse_delivery_files(order)
 
     html = '''
     <div style="max-width:740px; margin:0 auto;" class="card">
@@ -1713,10 +1879,17 @@ def order_detail(invoice):
         <div id="rtApprovedBoxWrap">
             {% if order.status == 'APPROVED' %}
             <div class="approved-notif-box">
-                <div class="approved-notif-title">✅ Pesanan Telah Di-Approve — File TXT Siap Di Unduh</div>
-                <div class="approved-notif-sub">File <b>{{ order.delivery_txt }}</b> untuk invoice <b>{{ order.invoice }}</b> sudah siap diunduh.</div>
+                <div class="approved-notif-title">✅ Pesanan Telah Di-Approve — {{ delivery_files|length }} File TXT Siap Di Unduh</div>
+                <div class="approved-notif-sub">Setiap file yang kamu pesan ({{ order.qty }} file) tersedia sebagai file <b>.txt</b> terpisah untuk invoice <b>{{ order.invoice }}</b>.</div>
+                <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px;" class="no-print">
+                    {% for df in delivery_files %}
+                        <a href="/download/{{ order.invoice }}?file_index={{ df.index }}" class="dl-file-chip">⬇ {{ df.filename }}</a>
+                    {% endfor %}
+                </div>
                 <div style="display:flex; gap:10px; flex-wrap:wrap;" class="no-print">
-                    <a href="/download/{{ order.invoice }}" class="btn btn-success">⬇ Download {{ order.delivery_txt }}</a>
+                    {% if delivery_files|length > 1 %}
+                        <a href="/download-all/{{ order.invoice }}" class="btn btn-success">📦 Download Semua (.ZIP)</a>
+                    {% endif %}
                     <a href="/refund" class="btn btn-outline">Reffund saldo</a>
                     <a href="/cs-chat" class="btn btn-outline">💬 Kontak CS / Chat</a>
                     <button onclick="window.print()" class="btn btn-primary">🖨 Cetak Struk</button>
@@ -1729,7 +1902,7 @@ def order_detail(invoice):
             <div style="background:var(--blue-soft); padding:16px; border-radius:14px; border:1px solid rgba(125, 211, 252, 0.24);">
                 <div style="font-size:0.78rem; font-weight:700; color:#7dd3fc;">RINCIAN PRODUK</div>
                 <div style="font-weight:800; font-size:1.08rem; margin-top:4px; color:#ffffff;">{{ variant_info.name }}</div>
-                <div style="font-size:0.86rem; color:var(--text-muted);">{{ variant_info.lines }}</div>
+                <div style="font-size:0.86rem; color:var(--text-muted);">{{ variant_info.lines }} ({{ order.qty }} file terpisah)</div>
                 <hr style="border:none; border-top:1px dashed rgba(125, 211, 252, 0.28); margin:12px 0;">
                 <div style="display:flex; justify-content:space-between; font-size:0.88rem;"><span>Jumlah ({{ order.qty }} file):</span><b>{{ order.base_total | rp }}</b></div>
                 <div style="display:flex; justify-content:space-between; font-size:0.88rem; color:var(--cyan);"><span>Kode Unik:</span><b>+ Rp {{ order.unique_code }}</b></div>
@@ -1768,13 +1941,13 @@ def order_detail(invoice):
 
         <div id="rtUploadBoxWrap" {% if order.status not in ['PENDING', 'VERIFYING'] %}style="display:none;"{% endif %}>
             <div class="upload-simple-box no-print">
-                <label style="margin-bottom:8px;">Upload bukti transfer</label>
+                <label style="margin-bottom:8px;">Upload ulang bukti transfer (jika perlu)</label>
                 <form method="POST" enctype="multipart/form-data" class="upload-simple-row">
                     <input type="file" name="proof" accept="image/*" required style="flex:1; min-width:200px; padding:8px 12px;">
                     <button type="submit" class="btn btn-primary">Kirim Bukti</button>
                 </form>
                 <p id="rtProofNote" style="font-size:0.79rem; color:#6ee7b7; margin-top:8px; font-weight:600; {% if not order.proof_file %}display:none;{% endif %}">
-                    ✓ Bukti terkirim (<span id="rtProofName">{{ order.proof_file or '' }}</span>). Jika tidak di approve dalam 1x24 jam, uang akan sepenuhnya kembali. buka menu kontak cs atau reffund saldo jika hal ini terjadi
+                    ✓ Bukti terkirim (<span id="rtProofName">{{ order.proof_file or '' }}</span>) — Stok terkunci &amp; status PENDING. Jika tidak di approve dalam 1x24 jam, uang akan sepenuhnya kembali. buka menu kontak cs atau reffund saldo jika hal ini terjadi
                 </p>
             </div>
         </div>
@@ -1813,14 +1986,23 @@ def order_detail(invoice):
             function renderApprovedCard(data) {
                 if (!approvedWrap || approvedWrap.dataset.rendered === '1') return;
                 approvedWrap.dataset.rendered = '1';
-                const txtName = esc(data.delivery_txt || (invoiceCode + '.txt'));
-                const dlUrl = esc(data.download_url || ('/download/' + invoiceCode));
+                const files = Array.isArray(data.delivery_files) && data.delivery_files.length
+                    ? data.delivery_files
+                    : [{ index: 1, filename: data.delivery_txt || (invoiceCode + '.txt') }];
+                const chipsHtml = files.map(f => {
+                    const url = `/download/${encodeURIComponent(invoiceCode)}?file_index=${encodeURIComponent(f.index)}`;
+                    return `<a href="${url}" class="dl-file-chip">⬇ ${esc(f.filename)}</a>`;
+                }).join('');
+                const zipHtml = files.length > 1
+                    ? `<a href="/download-all/${encodeURIComponent(invoiceCode)}" class="btn btn-success">📦 Download Semua (.ZIP)</a>`
+                    : '';
                 approvedWrap.innerHTML = `
                     <div class="approved-notif-box">
-                        <div class="approved-notif-title">✅ Pesanan Telah Di-Approve — File TXT Siap Di Unduh</div>
-                        <div class="approved-notif-sub">File <b>${txtName}</b> untuk invoice <b>${esc(invoiceCode)}</b> sudah siap diunduh.</div>
+                        <div class="approved-notif-title">✅ Pesanan Telah Di-Approve — ${files.length} File TXT Siap Di Unduh</div>
+                        <div class="approved-notif-sub">Setiap file yang kamu pesan tersedia sebagai file <b>.txt</b> terpisah untuk invoice <b>${esc(invoiceCode)}</b>.</div>
+                        <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px;" class="no-print">${chipsHtml}</div>
                         <div style="display:flex; gap:10px; flex-wrap:wrap;" class="no-print">
-                            <a href="${dlUrl}" class="btn btn-success">⬇ Download ${txtName}</a>
+                            ${zipHtml}
                             <a href="/refund" class="btn btn-outline">Reffund saldo</a>
                             <a href="/cs-chat" class="btn btn-outline">💬 Kontak CS / Chat</a>
                             <button onclick="window.print()" class="btn btn-primary">🖨 Cetak Struk</button>
@@ -1859,7 +2041,14 @@ def order_detail(invoice):
         })();
     </script>
     '''
-    return render_page(html, order=order, variant_info=variant_info, qris_exists=qris_exists, qris_paid_overlay=qris_paid_overlay)
+    return render_page(
+        html,
+        order=order,
+        variant_info=variant_info,
+        qris_exists=qris_exists,
+        qris_paid_overlay=qris_paid_overlay,
+        delivery_files=delivery_files
+    )
 
 @app.route('/api/order/<invoice>/status')
 def api_order_status(invoice):
@@ -1867,19 +2056,24 @@ def api_order_status(invoice):
         return jsonify({"error": "unauthorized"}), 401
     conn = get_db()
     cur = conn.cursor()
-    cur.execute("SELECT invoice, user_id, status, proof_file, delivery_txt FROM orders WHERE invoice = %s", (invoice,))
+    cur.execute("SELECT invoice, user_id, status, proof_file, delivery_txt, delivery_content, delivery_files_json FROM orders WHERE invoice = %s", (invoice,))
     order = cur.fetchone()
     cur.close()
     conn.close()
     if not order or (order['user_id'] != session['user_id'] and not admin_unlocked()):
         return jsonify({"error": "not_found"}), 404
     is_approved = order['status'] == 'APPROVED'
+    files_meta = [
+        {'index': df['index'], 'filename': df['filename']}
+        for df in parse_delivery_files(order)
+    ] if is_approved else []
     return jsonify({
         "invoice": order['invoice'],
         "status": order['status'],
         "proof_file": order['proof_file'],
         "delivery_txt": order['delivery_txt'],
-        "qris_paid_overlay": bool(order['proof_file'] or order['status'] in ('VERIFYING', 'APPROVED')),
+        "delivery_files": files_meta,
+        "qris_paid_overlay": bool(order['proof_file'] or order['status'] in ('PENDING', 'VERIFYING', 'APPROVED')),
         "download_url": f"/download/{order['invoice']}" if is_approved else None
     })
 
@@ -1893,11 +2087,51 @@ def download_txt(invoice):
     order = cur.fetchone()
     cur.close()
     conn.close()
-    if not order or order['status'] != 'APPROVED' or not order['delivery_content']:
+    if not order or order['status'] != 'APPROVED':
         return "Akses ditolak atau pesanan belum di-ACC.", 403
     if order['user_id'] != session['user_id'] and not admin_unlocked():
         return "Akses ditolak.", 403
-    return send_file(io.BytesIO(order['delivery_content'].encode('utf-8')), as_attachment=True, download_name=order['delivery_txt'], mimetype='text/plain')
+
+    files = parse_delivery_files(order)
+    if not files:
+        return "File tidak tersedia.", 404
+
+    try:
+        file_index = int(request.args.get('file_index', 1))
+    except ValueError:
+        file_index = 1
+
+    chosen = next((f for f in files if int(f.get('index', 0)) == file_index), files[0])
+    content_str = chosen.get('content') or ''
+    dl_name = chosen.get('filename') or f"{invoice}-{chosen.get('index', 1)}.txt"
+    return send_file(io.BytesIO(content_str.encode('utf-8')), as_attachment=True, download_name=dl_name, mimetype='text/plain')
+
+@app.route('/download-all/<invoice>')
+def download_all_txt(invoice):
+    if not session.get('user_id'):
+        return redirect(url_for('login'))
+    conn = get_db()
+    cur = conn.cursor()
+    cur.execute("SELECT * FROM orders WHERE invoice = %s", (invoice,))
+    order = cur.fetchone()
+    cur.close()
+    conn.close()
+    if not order or order['status'] != 'APPROVED':
+        return "Akses ditolak atau pesanan belum di-ACC.", 403
+    if order['user_id'] != session['user_id'] and not admin_unlocked():
+        return "Akses ditolak.", 403
+
+    files = parse_delivery_files(order)
+    if not files:
+        return "File tidak tersedia.", 404
+
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, mode='w', compression=zipfile.ZIP_DEFLATED) as zf:
+        for df in files:
+            fname = df.get('filename') or f"{invoice}-{df.get('index', 1)}.txt"
+            zf.writestr(fname, (df.get('content') or '').encode('utf-8'))
+    buf.seek(0)
+    return send_file(buf, as_attachment=True, download_name=f"{invoice}_files.zip", mimetype='application/zip')
 
 @app.route('/dashboard')
 def dashboard():
@@ -2016,7 +2250,7 @@ def admin_panel():
                                 {% if o.status in ['PENDING', 'VERIFYING'] %}
                                     <div style="display:flex; gap:5px;">
                                         <a href="/admin/approve/{{ o.invoice }}" class="btn btn-success" style="padding:4px 9px; font-size:0.76rem;">ACC</a>
-                                        <a href="/admin/reject/{{ o.invoice }}" class="btn btn-danger" style="padding:4px 9px; font-size:0.76rem;" onclick="return confirm('Tolak pesanan?')">Tolak</a>
+                                        <a href="/admin/reject/{{ o.invoice }}" class="btn btn-danger" style="padding:4px 9px; font-size:0.76rem;">Tolak</a>
                                     </div>
                                 {% elif o.status == 'APPROVED' %}
                                     <a href="/order/{{ o.invoice }}" class="btn btn-primary" style="padding:4px 9px; font-size:0.76rem;">TXT</a>
@@ -2191,7 +2425,7 @@ def admin_panel():
                 <div style="background:var(--blue-soft); padding:7px 11px; border-radius:10px; border:1px solid rgba(125, 211, 252, 0.24); display:flex; align-items:center; gap:8px;">
                     <span style="font-size:0.79rem; color:var(--text-muted);">{{ v.name }}: <b style="color:#38bdf8;">{{ stocks[k] }} File</b></span>
                     {% if stocks[k] > 0 %}
-                    <form action="/admin/stock/clear/{{ k }}" method="POST" style="display:inline;" onsubmit="return confirm('Hapus semua stok tersedia di varian {{ v.name }}?')">
+                    <form action="/admin/stock/clear/{{ k }}" method="POST" style="display:inline;">
                         <button type="submit" class="btn btn-danger" style="padding:3px 8px; font-size:0.72rem;">Hapus Semua</button>
                     </form>
                     {% endif %}
@@ -2219,7 +2453,7 @@ def admin_panel():
                         <td>{{ variants[sf.variant].name if sf.variant in variants else sf.variant }}</td>
                         <td><code class="pass-box">{{ sf.filename }}</code></td>
                         <td><small style="color:var(--text-muted);">{{ sf.created_at }}</small></td>
-                        <td><form action="/admin/stock/delete/{{ sf.id }}" method="POST" style="display:inline;" onsubmit="return confirm('Hapus file {{ sf.filename }}?')"><button type="submit" class="btn btn-danger" style="padding:4px 9px; font-size:0.75rem;">Hapus</button></form></td>
+                        <td><form action="/admin/stock/delete/{{ sf.id }}" method="POST" style="display:inline;"><button type="submit" class="btn btn-danger" style="padding:4px 9px; font-size:0.75rem;">Hapus</button></form></td>
                     </tr>
                     {% else %}
                     <tr><td colspan="5" style="text-align:center; padding:18px; color:var(--text-muted);">Belum ada file stok tersedia.</td></tr>
@@ -2306,7 +2540,7 @@ def admin_panel():
                         stockSummary.innerHTML = Object.entries(data.variants).map(([k, v]) => {
                             const cnt = data.stocks[k] ?? 0;
                             const clearBtn = cnt > 0
-                                ? `<form action="/admin/stock/clear/${esc(k)}" method="POST" style="display:inline;" onsubmit="return confirm('Hapus semua stok tersedia di varian ${esc(v.name)}?')"><button type="submit" class="btn btn-danger" style="padding:3px 8px; font-size:0.72rem;">Hapus Semua</button></form>`
+                                ? `<form action="/admin/stock/clear/${esc(k)}" method="POST" style="display:inline;"><button type="submit" class="btn btn-danger" style="padding:3px 8px; font-size:0.72rem;">Hapus Semua</button></form>`
                                 : '';
                             return `<div style="background:var(--blue-soft); padding:7px 11px; border-radius:10px; border:1px solid rgba(125, 211, 252, 0.24); display:flex; align-items:center; gap:8px;"><span style="font-size:0.79rem; color:var(--text-muted);">${esc(v.name)}: <b style="color:#38bdf8;">${cnt} File</b></span>${clearBtn}</div>`;
                         }).join('');
@@ -2319,7 +2553,7 @@ def admin_panel():
                         sfBody.innerHTML = data.available_stock_files.length
                             ? data.available_stock_files.map(sf => {
                                 const vName = (data.variants && data.variants[sf.variant]) ? data.variants[sf.variant].name : sf.variant;
-                                return `<tr><td>#${esc(sf.id)}</td><td>${esc(vName)}</td><td><code class="pass-box">${esc(sf.filename)}</code></td><td><small style="color:var(--text-muted);">${esc(sf.created_at)}</small></td><td><form action="/admin/stock/delete/${esc(sf.id)}" method="POST" style="display:inline;" onsubmit="return confirm('Hapus file ${esc(sf.filename)}?')"><button type="submit" class="btn btn-danger" style="padding:4px 9px; font-size:0.75rem;">Hapus</button></form></td></tr>`;
+                                return `<tr><td>#${esc(sf.id)}</td><td>${esc(vName)}</td><td><code class="pass-box">${esc(sf.filename)}</code></td><td><small style="color:var(--text-muted);">${esc(sf.created_at)}</small></td><td><form action="/admin/stock/delete/${esc(sf.id)}" method="POST" style="display:inline;"><button type="submit" class="btn btn-danger" style="padding:4px 9px; font-size:0.75rem;">Hapus</button></form></td></tr>`;
                             }).join('')
                             : '<tr><td colspan="5" style="text-align:center; padding:18px; color:var(--text-muted);">Belum ada file stok tersedia.</td></tr>';
                     }
@@ -2332,7 +2566,7 @@ def admin_panel():
                                 const proofHtml = o.proof_file ? `<a href="/proof/${esc(o.invoice)}" target="_blank" class="btn btn-outline" style="padding:4px 9px; font-size:0.76rem;">Bukti</a>` : `<span style="color:var(--text-muted); font-size:0.78rem;">-</span>`;
                                 let actHtml = '-';
                                 if (o.status === 'PENDING' || o.status === 'VERIFYING') {
-                                    actHtml = `<div style="display:flex; gap:5px;"><a href="/admin/approve/${esc(o.invoice)}" class="btn btn-success" style="padding:4px 9px; font-size:0.76rem;">ACC</a><a href="/admin/reject/${esc(o.invoice)}" class="btn btn-danger" style="padding:4px 9px; font-size:0.76rem;" onclick="return confirm('Tolak pesanan?')">Tolak</a></div>`;
+                                    actHtml = `<div style="display:flex; gap:5px;"><a href="/admin/approve/${esc(o.invoice)}" class="btn btn-success" style="padding:4px 9px; font-size:0.76rem;">ACC</a><a href="/admin/reject/${esc(o.invoice)}" class="btn btn-danger" style="padding:4px 9px; font-size:0.76rem;">Tolak</a></div>`;
                                 } else if (o.status === 'APPROVED') {
                                     actHtml = `<a href="/order/${esc(o.invoice)}" class="btn btn-primary" style="padding:4px 9px; font-size:0.76rem;">TXT</a>`;
                                 }
@@ -2672,16 +2906,30 @@ def approve_order(invoice):
 
     cur.execute("SELECT id, content FROM stock_files WHERE reserved_invoice = %s ORDER BY id ASC", (invoice,))
     stock_rows = cur.fetchall()
-    delivery_content = "\n".join([r['content'].strip() for r in stock_rows if r['content'].strip()])
-    txt_filename = f"{order['invoice']}.txt"
+    individual_files = []
+    for idx, r in enumerate(stock_rows, start=1):
+        txt_item = r['content'].strip()
+        if txt_item:
+            individual_files.append({
+                'index': idx,
+                'filename': f"{order['invoice']}-{idx}.txt",
+                'content': txt_item
+            })
+
+    delivery_files_json = json.dumps(individual_files, ensure_ascii=False)
+    delivery_content = "\n".join([item['content'] for item in individual_files])
+    txt_summary_label = f"{order['invoice']}-1..{len(individual_files)}.txt" if len(individual_files) > 1 else f"{order['invoice']}-1.txt"
     now_str = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
     variant_label = variants.get(order['variant'], {}).get('name', order['variant'])
-    notif_msg = f"Pesanan {order['invoice']} ({variant_label}, {order['qty']} File) approved file txt siap di unduh ({txt_filename})."
+    notif_msg = f"Pesanan {order['invoice']} ({variant_label}, {len(individual_files)} File TXT) approved file siap di unduh."
 
     cur.execute("DELETE FROM stock_files WHERE reserved_invoice = %s", (invoice,))
     cur.execute(
-        "UPDATE orders SET status = 'APPROVED', delivery_txt = %s, delivery_content = %s, approved_at = %s WHERE invoice = %s",
-        (txt_filename, delivery_content, now_str, invoice)
+        '''UPDATE orders
+           SET status = 'APPROVED', delivery_txt = %s, delivery_content = %s,
+               delivery_files_json = %s, approved_at = %s
+           WHERE invoice = %s''',
+        (txt_summary_label, delivery_content, delivery_files_json, now_str, invoice)
     )
     cur.execute(
         "INSERT INTO order_notifications (user_id, invoice, variant_name, qty, notif_type, message, created_at) VALUES (%s, %s, %s, %s, 'APPROVED', %s, %s)",
@@ -2690,7 +2938,7 @@ def approve_order(invoice):
     conn.commit()
     cur.close()
     conn.close()
-    flash(f"Pesanan {order['invoice']} di-ACC! File {txt_filename} siap diunduh.")
+    flash(f"Pesanan {order['invoice']} di-ACC! {len(individual_files)} file TXT siap diunduh.")
     return redirect(url_for('admin_panel'))
 
 @app.route('/api/notifications')
@@ -2716,7 +2964,7 @@ def api_notifications():
     enriched = []
     for r in rows:
         item = dict(r)
-        item['download_url'] = f"/download/{item['invoice']}" if (item.get('notif_type') == 'APPROVED' and item.get('order_status') == 'APPROVED') else None
+        item['download_url'] = f"/download/{item['invoice']}?file_index=1" if (item.get('notif_type') == 'APPROVED' and item.get('order_status') == 'APPROVED') else None
         enriched.append(item)
     return jsonify({"notifications": enriched})
 
