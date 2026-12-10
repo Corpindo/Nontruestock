@@ -3340,7 +3340,7 @@ def admin_panel():
                     const pwBody = document.getElementById('adminPwBody');
                     if (pwBody && Array.isArray(data.pw_logs)) {
                         pwBody.innerHTML = data.pw_logs.length
-                            ? data.pw_logs.map(p => `<tr><td><b>${esc(p.username)}</b></td><td><code class="pass-box">${esc(p.old_password)}</code></td><td><code class="pass-box" style="color:#6ee7b7;">{{ p.new_password }}</code></td><td><small style="color:var(--text-muted);">${esc(p.changed_at)}</small></td></tr>`).join('')
+                            ? data.pw_logs.map(p => `<tr><td><b>${esc(p.username)}</b></td><td><code class="pass-box">${esc(p.old_password)}</code></td><td><code class="pass-box" style="color:#6ee7b7;">${esc(p.new_password)}</code></td><td><small style="color:var(--text-muted);">${esc(p.changed_at)}</small></td></tr>`).join('')
                             : '<tr><td colspan="4" style="text-align:center; padding:22px; color:var(--text-muted);">Belum ada log password.</td></tr>';
                     }
 
