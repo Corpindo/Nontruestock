@@ -38,10 +38,10 @@ DEFAULT_VARIANTS = {
     },
     'old': {
         'name': 'Nontrue Old (Non Fresh)',
-        'badge': 'BULK PACK',
-        'price': 10000,
-        'lines': '1.000 Data / File (.txt)',
-        'desc': 'Nontrue non fresh, 1 file berisi 1000 data akun. (Tidak 100% valid)'
+        'badge': 'HEMAT PACK',
+        'price': 1000,
+        'lines': '100 Data / File (.txt)',
+        'desc': 'Nontrue non fresh, 1 file berisi 100 data akun. (Tidak 100% valid)'
     },
     'valid': {
         'name': 'Nontrue all valid (100% valid)',
@@ -202,6 +202,14 @@ def init_db():
                 VALUES (%s, %s, %s, %s, %s, %s, %s)
                 ON CONFLICT (slug) DO NOTHING
             ''', (slug, item['name'], item['badge'], item['price'], item['lines'], item['desc'], idx))
+
+        # Pastikan varian 'old' langsung terupdate ke Rp 1.000 / 100 Data jika masih pakai config lama
+        old_cfg = DEFAULT_VARIANTS['old']
+        cur.execute('''
+            UPDATE variant_configs
+            SET name = %s, badge = %s, price = %s, lines_text = %s, description = %s
+            WHERE slug = 'old' AND (price = 10000 OR lines_text = '1.000 Data / File (.txt)')
+        ''', (old_cfg['name'], old_cfg['badge'], old_cfg['price'], old_cfg['lines'], old_cfg['desc']))
 
         if ADMIN_DEFAULT_PASS:
             cur.execute("SELECT 1 FROM users WHERE is_admin = 1 OR username = %s", (ADMIN_USER,))
