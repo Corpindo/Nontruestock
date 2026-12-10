@@ -7,6 +7,7 @@ import random
 import zipfile
 from collections import defaultdict
 from datetime import datetime, timedelta
+from urllib.parse import urlparse
 from flask import Flask, request, redirect, url_for, session, send_file, render_template_string, flash, jsonify
 from werkzeug.utils import secure_filename
 import psycopg
@@ -14,7 +15,7 @@ from psycopg.rows import dict_row
 
 app = Flask(__name__)
 app.secret_key = os.environ.get('NONTRUE_SECRET_KEY', '')
-app.config['MAX_CONTENT_LENGTH'] = 250 * 1024 * 1024
+app.config['MAX_CONTENT_LENGTH'] = 10 * 1024 * 1024
 
 ADMIN_USER = os.environ.get('NONTRUE_ADMIN_USER', 'corpindoshop')
 ADMIN_DEFAULT_PASS = os.environ.get('NONTRUE_ADMIN_PASS', '')
@@ -26,7 +27,6 @@ REQUIRED_FRESH_FILES = 2
 PASSWORD_COOLDOWN_DAYS = 7
 ALNUM_8_PATTERN = re.compile(r'^[A-Za-z0-9]{8,}$')
 IMAGE_EXTS = {'.png', '.jpg', '.jpeg', '.webp'}
-VIDEO_EXTS = {'.mp4', '.webm', '.mov', '.m4v'}
 
 BASE_DIR = os.path.abspath(os.path.dirname(__file__))
 STATIC_DIR = os.path.join(BASE_DIR, 'static')
@@ -89,6 +89,20 @@ def generate_psn_code(cur):
 def slugify_variant_key(text):
     slug = re.sub(r'[^a-z0-9]+', '_', (text or '').lower()).strip('_')
     return slug[:32] or f"stok_{random.randint(1000, 9999)}"
+
+def sanitize_gdrive_url(raw_url):
+    url = (raw_url or '').strip()
+    if not url:
+        return ''
+    parsed = urlparse(url)
+    if parsed.scheme not in ('http', 'https'):
+        return ''
+    host = (parsed.netloc or '').lower()
+    if host.startswith('www.'):
+        host = host[4:]
+    if host in ('drive.google.com', 'docs.google.com'):
+        return url
+    return ''
 
 _db_initialized = False
 
@@ -202,16 +216,12 @@ def init_db():
             id SERIAL PRIMARY KEY,
             title TEXT NOT NULL,
             body_text TEXT NOT NULL,
-            image_file TEXT,
-            image_data BYTEA,
-            image_mime TEXT,
-            video_file TEXT,
-            video_data BYTEA,
-            video_mime TEXT,
+            gdrive_url TEXT,
             sort_order INTEGER DEFAULT 0,
             created_at TEXT NOT NULL,
             updated_at TEXT NOT NULL
         )''')
+        cur.execute("ALTER TABLE tutorial_methods ADD COLUMN IF NOT EXISTS gdrive_url TEXT")
 
         for idx, (slug, item) in enumerate(DEFAULT_VARIANTS.items()):
             cur.execute('''
@@ -247,8 +257,8 @@ def ensure_db():
 
 @app.errorhandler(413)
 def handle_file_too_large(e):
-    flash("Ukuran file upload terlalu besar (batas maksimal 250 MB).")
-    return redirect(request.referrer or url_for('tutorial_method'))
+    flash("Ukuran file upload terlalu besar (batas maksimal 10 MB).")
+    return redirect(request.referrer or url_for('index'))
 
 def admin_unlocked():
     return bool(session.get('user_id') and session.get('is_admin') and session.get('admin_pin_ok'))
@@ -777,7 +787,7 @@ BASE_HTML = '''
         .pw-card { max-width: 580px; padding: 26px 28px; justify-content: flex-start; }
         .pw-card-header { border-bottom: 1px solid rgba(125, 211, 252, 0.18); padding-bottom: 14px; margin-bottom: 18px; }
 
-        /* Tutorial Method Slider & Lock */
+        /* Tutorial Method Slider & Anti-Copy Link */
         .method-tabs {
             display: flex;
             gap: 8px;
@@ -816,25 +826,25 @@ BASE_HTML = '''
             min-width: 100%;
             padding: 24px;
         }
-        .method-media-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-            gap: 16px;
-            margin-top: 16px;
+        .no-copy-zone,
+        .no-copy-zone * {
+            -webkit-user-select: none !important;
+            -moz-user-select: none !important;
+            -ms-user-select: none !important;
+            user-select: none !important;
+            -webkit-user-drag: none !important;
         }
-        .method-media-box {
+        .drive-action-box {
+            margin-top: 16px;
+            padding: 16px;
+            border-radius: 12px;
             background: var(--blue-soft);
             border: 1px solid rgba(125, 211, 252, 0.24);
-            border-radius: 12px;
-            padding: 12px;
-        }
-        .method-media-box img,
-        .method-media-box video {
-            width: 100%;
-            max-height: 360px;
-            border-radius: 10px;
-            display: block;
-            background: #030914;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+            flex-wrap: wrap;
         }
         .slider-controls {
             display: flex;
@@ -1374,15 +1384,7 @@ def tutorial_method():
         '''
         return render_page(html, fresh_qty=fresh_qty, required_files=REQUIRED_FRESH_FILES, pct=pct)
 
-    cur.execute('''
-        SELECT id, title, body_text, image_file,
-               (image_data IS NOT NULL) AS has_image,
-               video_file,
-               (video_data IS NOT NULL) AS has_video,
-               sort_order, created_at, updated_at
-        FROM tutorial_methods
-        ORDER BY sort_order ASC, id ASC
-    ''')
+    cur.execute("SELECT id, title, body_text, gdrive_url, sort_order, created_at, updated_at FROM tutorial_methods ORDER BY sort_order ASC, id ASC")
     methods = cur.fetchall()
     cur.close()
     conn.close()
@@ -1393,7 +1395,7 @@ def tutorial_method():
             <h2 class="section-heading" style="font-size:1.5rem;">📘 Tutorial Method Nontrue</h2>
             <span class="section-sub">
                 {% if is_admin_view %}
-                    Mode Admin — Tambah, edit, dan hapus bagian (teks, foto, video)
+                    Mode Admin — Tambah, edit, dan hapus bagian (teks &amp; link Google Drive)
                 {% else %}
                     Geser / slide setiap bagian satu per satu ({{ methods|length }} bagian tersedia)
                 {% endif %}
@@ -1411,7 +1413,7 @@ def tutorial_method():
             {% endfor %}
         </div>
 
-        <div class="method-slider-viewport" id="methodViewport">
+        <div class="method-slider-viewport no-copy-zone" id="methodViewport">
             <div class="method-slider-track" id="methodTrack">
                 {% for m in methods %}
                 <div class="method-slide">
@@ -1422,23 +1424,15 @@ def tutorial_method():
                     <h3 style="font-size:1.35rem; font-weight:800; color:var(--navy); margin-bottom:10px;">{{ m.title }}</h3>
                     <div style="font-size:0.93rem; color:#e2e8f0; white-space:pre-line; background:var(--blue-soft); padding:15px 17px; border-radius:12px; border:1px solid rgba(125, 211, 252, 0.2);">{{ m.body_text }}</div>
 
-                    {% if m.has_image or m.has_video %}
-                    <div class="method-media-grid">
-                        {% if m.has_image %}
-                        <div class="method-media-box">
-                            <div style="font-size:0.78rem; font-weight:800; color:#7dd3fc; margin-bottom:8px;">🖼 FOTO ({{ m.image_file or 'gambar' }})</div>
-                            <img src="/tutorial-method/media/{{ m.id }}/image" alt="{{ m.title }}">
+                    {% if m.gdrive_url %}
+                    <div class="drive-action-box">
+                        <div>
+                            <div style="font-size:0.8rem; font-weight:800; color:#7dd3fc;">LINK GOOGLE DRIVE</div>
+                            <div style="font-size:0.84rem; color:#cbd5e1;">Klik tombol untuk langsung membuka halaman Google Drive tujuan.</div>
                         </div>
-                        {% endif %}
-                        {% if m.has_video %}
-                        <div class="method-media-box">
-                            <div style="font-size:0.78rem; font-weight:800; color:#6ee7b7; margin-bottom:8px;">🎬 VIDEO ({{ m.video_file or 'video' }})</div>
-                            <video controls preload="metadata">
-                                <source src="/tutorial-method/media/{{ m.id }}/video">
-                                Browser kamu tidak mendukung pemutar video ini.
-                            </video>
-                        </div>
-                        {% endif %}
+                        <a href="/tutorial-method/go/{{ m.id }}" target="_blank" rel="noopener noreferrer" draggable="false" class="btn btn-primary js-drive-link" style="padding:10px 18px;">
+                            Buka Google Drive →
+                        </a>
                     </div>
                     {% endif %}
                 </div>
@@ -1465,7 +1459,7 @@ def tutorial_method():
     <div class="card" style="margin-top:26px;">
         <span class="badge">PANEL KELOLA METHOD (KHUSUS ADMIN)</span>
         <h3 style="font-size:1.15rem; font-weight:800; color:var(--navy); margin-bottom:14px;">Tambah Bagian Method Nontrue Baru</h3>
-        <form action="/tutorial-method/add" method="POST" enctype="multipart/form-data">
+        <form action="/tutorial-method/add" method="POST">
             <div class="grid-2" style="margin-bottom:0; gap:14px;">
                 <div class="form-group">
                     <label>Judul Bagian / Kolom</label>
@@ -1477,18 +1471,12 @@ def tutorial_method():
                 </div>
             </div>
             <div class="form-group">
-                <label>Teks Penjelasan / Langkah</label>
-                <textarea name="body_text" rows="4" placeholder="Tulis penjelasan method di sini..." required></textarea>
+                <label>Link Google Drive</label>
+                <input type="url" name="gdrive_url" placeholder="https://drive.google.com/..." required>
             </div>
-            <div class="grid-2" style="margin-bottom:14px; gap:14px;">
-                <div class="form-group" style="margin-bottom:0;">
-                    <label>Upload Foto (PNG, JPG, JPEG, WEBP)</label>
-                    <input type="file" name="image_file" accept=".png,.jpg,.jpeg,.webp,image/*">
-                </div>
-                <div class="form-group" style="margin-bottom:0;">
-                    <label>Upload File Video (MP4, WEBM, MOV, M4V)</label>
-                    <input type="file" name="video_file" accept=".mp4,.webm,.mov,.m4v,video/*">
-                </div>
+            <div class="form-group">
+                <label>Teks Penjelasan / Catatan</label>
+                <textarea name="body_text" rows="3" placeholder="Tulis penjelasan method di sini..." required></textarea>
             </div>
             <button type="submit" class="btn btn-success" style="padding:10px 18px;">+ Simpan Bagian Method</button>
         </form>
@@ -1504,7 +1492,7 @@ def tutorial_method():
                         <button type="submit" class="btn btn-danger" style="padding:5px 11px; font-size:0.78rem;">Hapus Bagian</button>
                     </form>
                 </div>
-                <form action="/tutorial-method/edit/{{ m.id }}" method="POST" enctype="multipart/form-data">
+                <form action="/tutorial-method/edit/{{ m.id }}" method="POST">
                     <div class="grid-2" style="margin-bottom:0; gap:12px;">
                         <div class="form-group">
                             <label>Judul Bagian</label>
@@ -1516,18 +1504,12 @@ def tutorial_method():
                         </div>
                     </div>
                     <div class="form-group">
+                        <label>Link Google Drive</label>
+                        <input type="url" name="gdrive_url" value="{{ m.gdrive_url or '' }}" placeholder="https://drive.google.com/..." required>
+                    </div>
+                    <div class="form-group">
                         <label>Teks</label>
                         <textarea name="body_text" rows="3" required>{{ m.body_text }}</textarea>
-                    </div>
-                    <div class="grid-2" style="margin-bottom:12px; gap:12px;">
-                        <div class="form-group" style="margin-bottom:0;">
-                            <label>Ganti Foto {% if m.has_image %}<small style="color:#6ee7b7;">(Saat ini: {{ m.image_file }})</small>{% endif %}</label>
-                            <input type="file" name="image_file" accept=".png,.jpg,.jpeg,.webp,image/*">
-                        </div>
-                        <div class="form-group" style="margin-bottom:0;">
-                            <label>Ganti Video {% if m.has_video %}<small style="color:#6ee7b7;">(Saat ini: {{ m.video_file }})</small>{% endif %}</label>
-                            <input type="file" name="video_file" accept=".mp4,.webm,.mov,.m4v,video/*">
-                        </div>
                     </div>
                     <button type="submit" class="btn btn-primary" style="padding:8px 15px; font-size:0.82rem;">Simpan Perubahan Bagian</button>
                 </form>
@@ -1584,38 +1566,45 @@ def tutorial_method():
                 }
             }, { passive: true });
 
+            // Blokir copy, cut, klik kanan, dan drag di area method
+            viewport.addEventListener('copy', (e) => e.preventDefault());
+            viewport.addEventListener('cut', (e) => e.preventDefault());
+            viewport.addEventListener('contextmenu', (e) => e.preventDefault());
+            viewport.addEventListener('dragstart', (e) => e.preventDefault());
+            document.addEventListener('keydown', (e) => {
+                if (!viewport.contains(document.activeElement) && !window.getSelection()?.toString()) return;
+                if ((e.ctrlKey || e.metaKey) && ['c', 'C', 'x', 'X', 'u', 'U'].includes(e.key)) {
+                    e.preventDefault();
+                }
+            });
+
             goToSlide(0);
         })();
     </script>
     '''
     return render_page(html, methods=methods, is_admin_view=is_admin_view)
 
-@app.route('/tutorial-method/media/<int:method_id>/<kind>')
-def tutorial_method_media(method_id, kind):
-    if kind not in ('image', 'video'):
-        return "Not Found", 404
+@app.route('/tutorial-method/go/<int:method_id>')
+def tutorial_method_go(method_id):
     conn = get_db()
     cur = conn.cursor()
     allowed, _, _ = can_access_tutorial(cur)
     if not allowed:
         cur.close()
         conn.close()
-        return "Akses ditolak.", 403
+        flash("Kamu belum memenuhi syarat minimal 2 file Ress Fresh (APPROVED).")
+        return redirect(url_for('tutorial_method'))
 
-    if kind == 'image':
-        cur.execute("SELECT image_data, image_mime FROM tutorial_methods WHERE id = %s", (method_id,))
-        row = cur.fetchone()
-        data_col, mime_col, fallback_mime = 'image_data', 'image_mime', 'image/png'
-    else:
-        cur.execute("SELECT video_data, video_mime FROM tutorial_methods WHERE id = %s", (method_id,))
-        row = cur.fetchone()
-        data_col, mime_col, fallback_mime = 'video_data', 'video_mime', 'video/mp4'
+    cur.execute("SELECT gdrive_url FROM tutorial_methods WHERE id = %s", (method_id,))
+    row = cur.fetchone()
     cur.close()
     conn.close()
 
-    if not row or not row[data_col]:
-        return "Media tidak ditemukan.", 404
-    return send_file(io.BytesIO(bytes(row[data_col])), mimetype=row[mime_col] or fallback_mime)
+    safe_url = sanitize_gdrive_url((row or {}).get('gdrive_url'))
+    if not safe_url:
+        flash("Link Google Drive tidak valid atau belum diatur.")
+        return redirect(url_for('tutorial_method'))
+    return redirect(safe_url)
 
 @app.route('/tutorial-method/add', methods=['POST'])
 def add_tutorial_method():
@@ -1623,6 +1612,7 @@ def add_tutorial_method():
         return redirect(url_for('admin_pin_verify'))
     title = request.form.get('title', '').strip()
     body_text = request.form.get('body_text', '').strip()
+    gdrive_url = sanitize_gdrive_url(request.form.get('gdrive_url', ''))
     try:
         sort_order = int(request.form.get('sort_order', 0))
     except ValueError:
@@ -1631,38 +1621,17 @@ def add_tutorial_method():
     if not title or not body_text:
         flash("Judul dan teks bagian method wajib diisi.")
         return redirect(url_for('tutorial_method'))
-
-    img_obj = request.files.get('image_file')
-    vid_obj = request.files.get('video_file')
-
-    img_name = img_bytes = img_mime = None
-    if img_obj and img_obj.filename:
-        ext = os.path.splitext(img_obj.filename)[1].lower()
-        if ext not in IMAGE_EXTS:
-            flash("Format foto harus .png, .jpg, .jpeg, atau .webp.")
-            return redirect(url_for('tutorial_method'))
-        img_name = secure_filename(img_obj.filename) or f"method_img_{random.randint(1000,9999)}{ext}"
-        img_bytes = img_obj.read()
-        img_mime = img_obj.mimetype or 'image/png'
-
-    vid_name = vid_bytes = vid_mime = None
-    if vid_obj and vid_obj.filename:
-        ext = os.path.splitext(vid_obj.filename)[1].lower()
-        if ext not in VIDEO_EXTS:
-            flash("Format video harus .mp4, .webm, .mov, atau .m4v.")
-            return redirect(url_for('tutorial_method'))
-        vid_name = secure_filename(vid_obj.filename) or f"method_vid_{random.randint(1000,9999)}{ext}"
-        vid_bytes = vid_obj.read()
-        vid_mime = vid_obj.mimetype or 'video/mp4'
+    if not gdrive_url:
+        flash("Link Google Drive harus valid (drive.google.com atau docs.google.com).")
+        return redirect(url_for('tutorial_method'))
 
     now_str = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
     conn = get_db()
     cur = conn.cursor()
     cur.execute('''INSERT INTO tutorial_methods
-        (title, body_text, image_file, image_data, image_mime, video_file, video_data, video_mime, sort_order, created_at, updated_at)
-        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)''',
-        (title, body_text, img_name, bytes(img_bytes) if img_bytes else None, img_mime,
-         vid_name, bytes(vid_bytes) if vid_bytes else None, vid_mime, sort_order, now_str, now_str))
+        (title, body_text, gdrive_url, sort_order, created_at, updated_at)
+        VALUES (%s, %s, %s, %s, %s, %s)''',
+        (title, body_text, gdrive_url, sort_order, now_str, now_str))
     conn.commit()
     cur.close()
     conn.close()
@@ -1675,6 +1644,7 @@ def edit_tutorial_method(method_id):
         return redirect(url_for('admin_pin_verify'))
     title = request.form.get('title', '').strip()
     body_text = request.form.get('body_text', '').strip()
+    gdrive_url = sanitize_gdrive_url(request.form.get('gdrive_url', ''))
     try:
         sort_order = int(request.form.get('sort_order', 0))
     except ValueError:
@@ -1683,54 +1653,17 @@ def edit_tutorial_method(method_id):
     if not title or not body_text:
         flash("Judul dan teks bagian method wajib diisi.")
         return redirect(url_for('tutorial_method'))
-
-    conn = get_db()
-    cur = conn.cursor()
-    cur.execute("SELECT id FROM tutorial_methods WHERE id = %s", (method_id,))
-    if not cur.fetchone():
-        cur.close()
-        conn.close()
-        flash("Bagian method tidak ditemukan.")
+    if not gdrive_url:
+        flash("Link Google Drive harus valid (drive.google.com atau docs.google.com).")
         return redirect(url_for('tutorial_method'))
 
     now_str = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+    conn = get_db()
+    cur = conn.cursor()
     cur.execute(
-        "UPDATE tutorial_methods SET title = %s, body_text = %s, sort_order = %s, updated_at = %s WHERE id = %s",
-        (title, body_text, sort_order, now_str, method_id)
+        "UPDATE tutorial_methods SET title = %s, body_text = %s, gdrive_url = %s, sort_order = %s, updated_at = %s WHERE id = %s",
+        (title, body_text, gdrive_url, sort_order, now_str, method_id)
     )
-
-    img_obj = request.files.get('image_file')
-    if img_obj and img_obj.filename:
-        ext = os.path.splitext(img_obj.filename)[1].lower()
-        if ext not in IMAGE_EXTS:
-            conn.rollback()
-            cur.close()
-            conn.close()
-            flash("Format foto harus .png, .jpg, .jpeg, atau .webp.")
-            return redirect(url_for('tutorial_method'))
-        img_name = secure_filename(img_obj.filename) or f"method_img_{random.randint(1000,9999)}{ext}"
-        img_bytes = img_obj.read()
-        cur.execute(
-            "UPDATE tutorial_methods SET image_file = %s, image_data = %s, image_mime = %s WHERE id = %s",
-            (img_name, bytes(img_bytes), img_obj.mimetype or 'image/png', method_id)
-        )
-
-    vid_obj = request.files.get('video_file')
-    if vid_obj and vid_obj.filename:
-        ext = os.path.splitext(vid_obj.filename)[1].lower()
-        if ext not in VIDEO_EXTS:
-            conn.rollback()
-            cur.close()
-            conn.close()
-            flash("Format video harus .mp4, .webm, .mov, atau .m4v.")
-            return redirect(url_for('tutorial_method'))
-        vid_name = secure_filename(vid_obj.filename) or f"method_vid_{random.randint(1000,9999)}{ext}"
-        vid_bytes = vid_obj.read()
-        cur.execute(
-            "UPDATE tutorial_methods SET video_file = %s, video_data = %s, video_mime = %s WHERE id = %s",
-            (vid_name, bytes(vid_bytes), vid_obj.mimetype or 'video/mp4', method_id)
-        )
-
     conn.commit()
     cur.close()
     conn.close()
