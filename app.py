@@ -14,7 +14,7 @@ from psycopg.rows import dict_row
 
 app = Flask(__name__)
 app.secret_key = os.environ.get('NONTRUE_SECRET_KEY', '')
-app.config['MAX_CONTENT_LENGTH'] = 10 * 1024 * 1024
+app.config['MAX_CONTENT_LENGTH'] = 250 * 1024 * 1024
 
 ADMIN_USER = os.environ.get('NONTRUE_ADMIN_USER', 'corpindoshop')
 ADMIN_DEFAULT_PASS = os.environ.get('NONTRUE_ADMIN_PASS', '')
@@ -22,8 +22,11 @@ ADMIN_PIN = os.environ.get('NONTRUE_ADMIN_PIN', '')
 ADMIN_KEY = os.environ.get('NONTRUE_ADMIN_KEY', '')
 DATABASE_URL = os.environ.get('DATABASE_URL', '')
 
+REQUIRED_FRESH_FILES = 2
 PASSWORD_COOLDOWN_DAYS = 7
 ALNUM_8_PATTERN = re.compile(r'^[A-Za-z0-9]{8,}$')
+IMAGE_EXTS = {'.png', '.jpg', '.jpeg', '.webp'}
+VIDEO_EXTS = {'.mp4', '.webm', '.mov', '.m4v'}
 
 BASE_DIR = os.path.abspath(os.path.dirname(__file__))
 STATIC_DIR = os.path.join(BASE_DIR, 'static')
@@ -195,6 +198,20 @@ def init_db():
             created_at TEXT NOT NULL,
             replied_at TEXT
         )''')
+        cur.execute('''CREATE TABLE IF NOT EXISTS tutorial_methods (
+            id SERIAL PRIMARY KEY,
+            title TEXT NOT NULL,
+            body_text TEXT NOT NULL,
+            image_file TEXT,
+            image_data BYTEA,
+            image_mime TEXT,
+            video_file TEXT,
+            video_data BYTEA,
+            video_mime TEXT,
+            sort_order INTEGER DEFAULT 0,
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        )''')
 
         for idx, (slug, item) in enumerate(DEFAULT_VARIANTS.items()):
             cur.execute('''
@@ -203,7 +220,6 @@ def init_db():
                 ON CONFLICT (slug) DO NOTHING
             ''', (slug, item['name'], item['badge'], item['price'], item['lines'], item['desc'], idx))
 
-        # Pastikan varian 'old' langsung terupdate ke Rp 1.000 / 100 Data jika masih pakai config lama
         old_cfg = DEFAULT_VARIANTS['old']
         cur.execute('''
             UPDATE variant_configs
@@ -229,8 +245,32 @@ def ensure_db():
     if not _db_initialized:
         init_db()
 
+@app.errorhandler(413)
+def handle_file_too_large(e):
+    flash("Ukuran file upload terlalu besar (batas maksimal 250 MB).")
+    return redirect(request.referrer or url_for('tutorial_method'))
+
 def admin_unlocked():
     return bool(session.get('user_id') and session.get('is_admin') and session.get('admin_pin_ok'))
+
+def get_fresh_approved_files(cur, user_id):
+    if not user_id:
+        return 0
+    cur.execute(
+        "SELECT COALESCE(SUM(qty), 0) AS total_qty FROM orders WHERE user_id = %s AND variant = 'reguler' AND status = 'APPROVED'",
+        (user_id,)
+    )
+    row = cur.fetchone()
+    return int((row or {}).get('total_qty') or 0)
+
+def can_access_tutorial(cur):
+    if admin_unlocked():
+        return True, REQUIRED_FRESH_FILES, True
+    user_id = session.get('user_id')
+    if not user_id:
+        return False, 0, False
+    fresh_qty = get_fresh_approved_files(cur, user_id)
+    return fresh_qty >= REQUIRED_FRESH_FILES, fresh_qty, False
 
 def get_variants(cur):
     cur.execute("SELECT slug, name, badge, price, lines_text, description FROM variant_configs ORDER BY sort_order ASC, slug ASC")
@@ -455,7 +495,7 @@ BASE_HTML = '''
             position: absolute;
             right: 0;
             top: calc(100% + 8px);
-            min-width: 220px;
+            min-width: 235px;
             background: rgba(6, 18, 42, 0.99);
             border: 1.5px solid rgba(125, 211, 252, 0.28);
             border-radius: 14px;
@@ -737,6 +777,113 @@ BASE_HTML = '''
         .pw-card { max-width: 580px; padding: 26px 28px; justify-content: flex-start; }
         .pw-card-header { border-bottom: 1px solid rgba(125, 211, 252, 0.18); padding-bottom: 14px; margin-bottom: 18px; }
 
+        /* Tutorial Method Slider & Lock */
+        .method-tabs {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            margin-bottom: 14px;
+        }
+        .method-tab-btn {
+            padding: 8px 14px;
+            border-radius: 10px;
+            background: rgba(9, 24, 52, 0.88);
+            border: 1.5px solid rgba(125, 211, 252, 0.24);
+            color: #cbd5e1;
+            font-size: 0.84rem;
+            font-weight: 700;
+            cursor: pointer;
+        }
+        .method-tab-btn:hover { border-color: #38bdf8; color: #ffffff; }
+        .method-tab-btn.active {
+            background: var(--blue-primary);
+            border-color: #60a5fa;
+            color: #ffffff;
+        }
+        .method-slider-viewport {
+            overflow: hidden;
+            border-radius: 16px;
+            border: 1.5px solid rgba(125, 211, 252, 0.28);
+            background: var(--surface);
+            touch-action: pan-y;
+        }
+        .method-slider-track {
+            display: flex;
+            transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+            will-change: transform;
+        }
+        .method-slide {
+            min-width: 100%;
+            padding: 24px;
+        }
+        .method-media-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+            gap: 16px;
+            margin-top: 16px;
+        }
+        .method-media-box {
+            background: var(--blue-soft);
+            border: 1px solid rgba(125, 211, 252, 0.24);
+            border-radius: 12px;
+            padding: 12px;
+        }
+        .method-media-box img,
+        .method-media-box video {
+            width: 100%;
+            max-height: 360px;
+            border-radius: 10px;
+            display: block;
+            background: #030914;
+        }
+        .slider-controls {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+            flex-wrap: wrap;
+            margin-top: 14px;
+        }
+        .slider-dots {
+            display: flex;
+            gap: 7px;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+        .slider-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 99px;
+            border: none;
+            background: rgba(148, 163, 184, 0.38);
+            cursor: pointer;
+            padding: 0;
+        }
+        .slider-dot.active {
+            width: 24px;
+            background: #38bdf8;
+        }
+        .lock-box {
+            max-width: 660px;
+            margin: 24px auto;
+            text-align: center;
+            padding: 32px 24px;
+        }
+        .lock-progress-track {
+            width: 100%;
+            height: 12px;
+            border-radius: 99px;
+            background: rgba(5, 15, 34, 0.85);
+            border: 1px solid rgba(125, 211, 252, 0.28);
+            overflow: hidden;
+            margin: 16px 0 10px;
+        }
+        .lock-progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #2563eb, #38bdf8);
+            transition: width 0.25s ease;
+        }
+
         .alert {
             padding: 12px 16px;
             border-radius: 12px;
@@ -869,6 +1016,7 @@ BASE_HTML = '''
                 </button>
                 <div class="hamburger-menu" id="hamburgerMenu">
                     <a href="/" class="menu-item">Halaman Utama</a>
+                    <a href="/tutorial-method" class="menu-item accent">📘 Tutorial Method Nontrue</a>
                     {% if session.get('user_id') %}
                         <a href="/riwayat-transaksi" class="menu-item">Riwayat Transaksi</a>
                         <a href="/dashboard" class="menu-item">Pesanan Saya</a>
@@ -1190,6 +1338,419 @@ def index():
     '''
     return render_page(html, variants=variants, stocks=stocks)
 
+@app.route('/tutorial-method')
+def tutorial_method():
+    conn = get_db()
+    cur = conn.cursor()
+    allowed, fresh_qty, is_admin_view = can_access_tutorial(cur)
+    if not allowed:
+        cur.close()
+        conn.close()
+        pct = min(100, int((fresh_qty / REQUIRED_FRESH_FILES) * 100))
+        html = '''
+        <div class="card lock-box">
+            <span class="badge" style="margin:0 auto 12px;">AKSES TERKUNCI</span>
+            <h2 style="font-size:1.5rem; font-weight:800; color:var(--navy);">Tutorial Method Nontrue</h2>
+            <p style="color:var(--text-muted); margin-top:8px; font-size:0.92rem;">
+                Menu ini terkunci untuk pengunjung maupun buyer yang belum memenuhi syarat.
+                Untuk membuka bagian method nontrue, minimal harus membeli <b>{{ required_files }} file Ress Fresh (Nontrue Standar / reguler)</b> yang sudah berstatus <b>APPROVED</b>.
+            </p>
+            <div class="lock-progress-track">
+                <div class="lock-progress-fill" style="width:{{ pct }}%;"></div>
+            </div>
+            <div style="font-size:0.86rem; font-weight:700; color:#7dd3fc;">
+                Progres Ress Fresh (APPROVED): {{ fresh_qty }} / {{ required_files }} File
+            </div>
+            <div style="display:flex; gap:10px; justify-content:center; flex-wrap:wrap; margin-top:20px;">
+                {% if not session.get('user_id') %}
+                    <a href="/login" class="btn btn-primary">Login Akun</a>
+                    <a href="/register" class="btn btn-outline">Daftar Akun</a>
+                {% else %}
+                    <a href="/" class="btn btn-primary">Beli Ress Fresh</a>
+                    <a href="/riwayat-transaksi" class="btn btn-outline">Cek Riwayat Transaksi</a>
+                {% endif %}
+            </div>
+        </div>
+        '''
+        return render_page(html, fresh_qty=fresh_qty, required_files=REQUIRED_FRESH_FILES, pct=pct)
+
+    cur.execute('''
+        SELECT id, title, body_text, image_file,
+               (image_data IS NOT NULL) AS has_image,
+               video_file,
+               (video_data IS NOT NULL) AS has_video,
+               sort_order, created_at, updated_at
+        FROM tutorial_methods
+        ORDER BY sort_order ASC, id ASC
+    ''')
+    methods = cur.fetchall()
+    cur.close()
+    conn.close()
+
+    html = '''
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:16px;">
+        <div>
+            <h2 class="section-heading" style="font-size:1.5rem;">📘 Tutorial Method Nontrue</h2>
+            <span class="section-sub">
+                {% if is_admin_view %}
+                    Mode Admin — Tambah, edit, dan hapus bagian (teks, foto, video)
+                {% else %}
+                    Geser / slide setiap bagian satu per satu ({{ methods|length }} bagian tersedia)
+                {% endif %}
+            </span>
+        </div>
+        <a href="/" class="btn btn-outline">← Halaman Utama</a>
+    </div>
+
+    {% if methods %}
+        <div class="method-tabs" id="methodTabs">
+            {% for m in methods %}
+            <button type="button" class="method-tab-btn {% if loop.first %}active{% endif %}" data-index="{{ loop.index0 }}">
+                {{ m.title }}
+            </button>
+            {% endfor %}
+        </div>
+
+        <div class="method-slider-viewport" id="methodViewport">
+            <div class="method-slider-track" id="methodTrack">
+                {% for m in methods %}
+                <div class="method-slide">
+                    <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:10px;">
+                        <span class="badge" style="margin-bottom:0;">BAGIAN {{ loop.index }} DARI {{ methods|length }}</span>
+                        <small style="color:var(--text-muted);">Diperbarui: {{ m.updated_at }}</small>
+                    </div>
+                    <h3 style="font-size:1.35rem; font-weight:800; color:var(--navy); margin-bottom:10px;">{{ m.title }}</h3>
+                    <div style="font-size:0.93rem; color:#e2e8f0; white-space:pre-line; background:var(--blue-soft); padding:15px 17px; border-radius:12px; border:1px solid rgba(125, 211, 252, 0.2);">{{ m.body_text }}</div>
+
+                    {% if m.has_image or m.has_video %}
+                    <div class="method-media-grid">
+                        {% if m.has_image %}
+                        <div class="method-media-box">
+                            <div style="font-size:0.78rem; font-weight:800; color:#7dd3fc; margin-bottom:8px;">🖼 FOTO ({{ m.image_file or 'gambar' }})</div>
+                            <img src="/tutorial-method/media/{{ m.id }}/image" alt="{{ m.title }}">
+                        </div>
+                        {% endif %}
+                        {% if m.has_video %}
+                        <div class="method-media-box">
+                            <div style="font-size:0.78rem; font-weight:800; color:#6ee7b7; margin-bottom:8px;">🎬 VIDEO ({{ m.video_file or 'video' }})</div>
+                            <video controls preload="metadata">
+                                <source src="/tutorial-method/media/{{ m.id }}/video">
+                                Browser kamu tidak mendukung pemutar video ini.
+                            </video>
+                        </div>
+                        {% endif %}
+                    </div>
+                    {% endif %}
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+
+        <div class="slider-controls">
+            <button type="button" class="btn btn-outline" id="prevMethodBtn">← Sebelumnya</button>
+            <div class="slider-dots" id="methodDots">
+                {% for m in methods %}
+                <button type="button" class="slider-dot {% if loop.first %}active{% endif %}" data-index="{{ loop.index0 }}" aria-label="Ke bagian {{ loop.index }}"></button>
+                {% endfor %}
+            </div>
+            <button type="button" class="btn btn-primary" id="nextMethodBtn">Berikutnya →</button>
+        </div>
+    {% else %}
+        <div class="card" style="text-align:center; padding:28px; margin-bottom:20px;">
+            <p style="color:var(--text-muted);">Belum ada bagian method nontrue yang ditambahkan admin.</p>
+        </div>
+    {% endif %}
+
+    {% if is_admin_view %}
+    <div class="card" style="margin-top:26px;">
+        <span class="badge">PANEL KELOLA METHOD (KHUSUS ADMIN)</span>
+        <h3 style="font-size:1.15rem; font-weight:800; color:var(--navy); margin-bottom:14px;">Tambah Bagian Method Nontrue Baru</h3>
+        <form action="/tutorial-method/add" method="POST" enctype="multipart/form-data">
+            <div class="grid-2" style="margin-bottom:0; gap:14px;">
+                <div class="form-group">
+                    <label>Judul Bagian / Kolom</label>
+                    <input type="text" name="title" placeholder="Contoh: Method nontrue 1" required>
+                </div>
+                <div class="form-group">
+                    <label>Urutan Slide (Angka)</label>
+                    <input type="number" name="sort_order" value="{{ (methods|length) + 1 }}" min="0">
+                </div>
+            </div>
+            <div class="form-group">
+                <label>Teks Penjelasan / Langkah</label>
+                <textarea name="body_text" rows="4" placeholder="Tulis penjelasan method di sini..." required></textarea>
+            </div>
+            <div class="grid-2" style="margin-bottom:14px; gap:14px;">
+                <div class="form-group" style="margin-bottom:0;">
+                    <label>Upload Foto (PNG, JPG, JPEG, WEBP)</label>
+                    <input type="file" name="image_file" accept=".png,.jpg,.jpeg,.webp,image/*">
+                </div>
+                <div class="form-group" style="margin-bottom:0;">
+                    <label>Upload File Video (MP4, WEBM, MOV, M4V)</label>
+                    <input type="file" name="video_file" accept=".mp4,.webm,.mov,.m4v,video/*">
+                </div>
+            </div>
+            <button type="submit" class="btn btn-success" style="padding:10px 18px;">+ Simpan Bagian Method</button>
+        </form>
+
+        {% if methods %}
+        <div style="margin-top:24px; padding-top:18px; border-top:1px solid rgba(125, 211, 252, 0.18);">
+            <h4 style="font-size:1rem; font-weight:800; color:#7dd3fc; margin-bottom:12px;">Edit / Hapus Bagian yang Sudah Ada</h4>
+            {% for m in methods %}
+            <div class="config-box" style="margin-bottom:14px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:10px;">
+                    <b style="color:#ffffff;">#{{ loop.index }} — {{ m.title }}</b>
+                    <form action="/tutorial-method/delete/{{ m.id }}" method="POST" style="display:inline;">
+                        <button type="submit" class="btn btn-danger" style="padding:5px 11px; font-size:0.78rem;">Hapus Bagian</button>
+                    </form>
+                </div>
+                <form action="/tutorial-method/edit/{{ m.id }}" method="POST" enctype="multipart/form-data">
+                    <div class="grid-2" style="margin-bottom:0; gap:12px;">
+                        <div class="form-group">
+                            <label>Judul Bagian</label>
+                            <input type="text" name="title" value="{{ m.title }}" required>
+                        </div>
+                        <div class="form-group">
+                            <label>Urutan Slide</label>
+                            <input type="number" name="sort_order" value="{{ m.sort_order }}" min="0">
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label>Teks</label>
+                        <textarea name="body_text" rows="3" required>{{ m.body_text }}</textarea>
+                    </div>
+                    <div class="grid-2" style="margin-bottom:12px; gap:12px;">
+                        <div class="form-group" style="margin-bottom:0;">
+                            <label>Ganti Foto {% if m.has_image %}<small style="color:#6ee7b7;">(Saat ini: {{ m.image_file }})</small>{% endif %}</label>
+                            <input type="file" name="image_file" accept=".png,.jpg,.jpeg,.webp,image/*">
+                        </div>
+                        <div class="form-group" style="margin-bottom:0;">
+                            <label>Ganti Video {% if m.has_video %}<small style="color:#6ee7b7;">(Saat ini: {{ m.video_file }})</small>{% endif %}</label>
+                            <input type="file" name="video_file" accept=".mp4,.webm,.mov,.m4v,video/*">
+                        </div>
+                    </div>
+                    <button type="submit" class="btn btn-primary" style="padding:8px 15px; font-size:0.82rem;">Simpan Perubahan Bagian</button>
+                </form>
+            </div>
+            {% endfor %}
+        </div>
+        {% endif %}
+    </div>
+    {% endif %}
+
+    <script>
+        (function() {
+            const track = document.getElementById('methodTrack');
+            const viewport = document.getElementById('methodViewport');
+            if (!track || !viewport) return;
+
+            const slides = Array.from(track.children);
+            const total = slides.length;
+            if (!total) return;
+
+            const tabs = Array.from(document.querySelectorAll('.method-tab-btn'));
+            const dots = Array.from(document.querySelectorAll('.slider-dot'));
+            const prevBtn = document.getElementById('prevMethodBtn');
+            const nextBtn = document.getElementById('nextMethodBtn');
+
+            let current = 0;
+
+            function goToSlide(idx) {
+                current = ((idx % total) + total) % total;
+                track.style.transform = `translateX(-${current * 100}%)`;
+                tabs.forEach((t, i) => t.classList.toggle('active', i === current));
+                dots.forEach((d, i) => d.classList.toggle('active', i === current));
+            }
+
+            tabs.forEach(t => t.addEventListener('click', () => goToSlide(parseInt(t.dataset.index, 10) || 0)));
+            dots.forEach(d => d.addEventListener('click', () => goToSlide(parseInt(d.dataset.index, 10) || 0)));
+            if (prevBtn) prevBtn.addEventListener('click', () => goToSlide(current - 1));
+            if (nextBtn) nextBtn.addEventListener('click', () => goToSlide(current + 1));
+
+            let startX = 0;
+            let isDragging = false;
+            viewport.addEventListener('touchstart', (e) => {
+                if (!e.touches || !e.touches.length) return;
+                startX = e.touches[0].clientX;
+                isDragging = true;
+            }, { passive: true });
+            viewport.addEventListener('touchend', (e) => {
+                if (!isDragging || !e.changedTouches || !e.changedTouches.length) return;
+                const diffX = e.changedTouches[0].clientX - startX;
+                isDragging = false;
+                if (Math.abs(diffX) > 45) {
+                    if (diffX < 0) goToSlide(current + 1);
+                    else goToSlide(current - 1);
+                }
+            }, { passive: true });
+
+            goToSlide(0);
+        })();
+    </script>
+    '''
+    return render_page(html, methods=methods, is_admin_view=is_admin_view)
+
+@app.route('/tutorial-method/media/<int:method_id>/<kind>')
+def tutorial_method_media(method_id, kind):
+    if kind not in ('image', 'video'):
+        return "Not Found", 404
+    conn = get_db()
+    cur = conn.cursor()
+    allowed, _, _ = can_access_tutorial(cur)
+    if not allowed:
+        cur.close()
+        conn.close()
+        return "Akses ditolak.", 403
+
+    if kind == 'image':
+        cur.execute("SELECT image_data, image_mime FROM tutorial_methods WHERE id = %s", (method_id,))
+        row = cur.fetchone()
+        data_col, mime_col, fallback_mime = 'image_data', 'image_mime', 'image/png'
+    else:
+        cur.execute("SELECT video_data, video_mime FROM tutorial_methods WHERE id = %s", (method_id,))
+        row = cur.fetchone()
+        data_col, mime_col, fallback_mime = 'video_data', 'video_mime', 'video/mp4'
+    cur.close()
+    conn.close()
+
+    if not row or not row[data_col]:
+        return "Media tidak ditemukan.", 404
+    return send_file(io.BytesIO(bytes(row[data_col])), mimetype=row[mime_col] or fallback_mime)
+
+@app.route('/tutorial-method/add', methods=['POST'])
+def add_tutorial_method():
+    if not admin_unlocked():
+        return redirect(url_for('admin_pin_verify'))
+    title = request.form.get('title', '').strip()
+    body_text = request.form.get('body_text', '').strip()
+    try:
+        sort_order = int(request.form.get('sort_order', 0))
+    except ValueError:
+        sort_order = 0
+
+    if not title or not body_text:
+        flash("Judul dan teks bagian method wajib diisi.")
+        return redirect(url_for('tutorial_method'))
+
+    img_obj = request.files.get('image_file')
+    vid_obj = request.files.get('video_file')
+
+    img_name = img_bytes = img_mime = None
+    if img_obj and img_obj.filename:
+        ext = os.path.splitext(img_obj.filename)[1].lower()
+        if ext not in IMAGE_EXTS:
+            flash("Format foto harus .png, .jpg, .jpeg, atau .webp.")
+            return redirect(url_for('tutorial_method'))
+        img_name = secure_filename(img_obj.filename) or f"method_img_{random.randint(1000,9999)}{ext}"
+        img_bytes = img_obj.read()
+        img_mime = img_obj.mimetype or 'image/png'
+
+    vid_name = vid_bytes = vid_mime = None
+    if vid_obj and vid_obj.filename:
+        ext = os.path.splitext(vid_obj.filename)[1].lower()
+        if ext not in VIDEO_EXTS:
+            flash("Format video harus .mp4, .webm, .mov, atau .m4v.")
+            return redirect(url_for('tutorial_method'))
+        vid_name = secure_filename(vid_obj.filename) or f"method_vid_{random.randint(1000,9999)}{ext}"
+        vid_bytes = vid_obj.read()
+        vid_mime = vid_obj.mimetype or 'video/mp4'
+
+    now_str = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+    conn = get_db()
+    cur = conn.cursor()
+    cur.execute('''INSERT INTO tutorial_methods
+        (title, body_text, image_file, image_data, image_mime, video_file, video_data, video_mime, sort_order, created_at, updated_at)
+        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)''',
+        (title, body_text, img_name, bytes(img_bytes) if img_bytes else None, img_mime,
+         vid_name, bytes(vid_bytes) if vid_bytes else None, vid_mime, sort_order, now_str, now_str))
+    conn.commit()
+    cur.close()
+    conn.close()
+    flash(f"Bagian '{title}' berhasil ditambahkan ke Tutorial Method Nontrue.")
+    return redirect(url_for('tutorial_method'))
+
+@app.route('/tutorial-method/edit/<int:method_id>', methods=['POST'])
+def edit_tutorial_method(method_id):
+    if not admin_unlocked():
+        return redirect(url_for('admin_pin_verify'))
+    title = request.form.get('title', '').strip()
+    body_text = request.form.get('body_text', '').strip()
+    try:
+        sort_order = int(request.form.get('sort_order', 0))
+    except ValueError:
+        sort_order = 0
+
+    if not title or not body_text:
+        flash("Judul dan teks bagian method wajib diisi.")
+        return redirect(url_for('tutorial_method'))
+
+    conn = get_db()
+    cur = conn.cursor()
+    cur.execute("SELECT id FROM tutorial_methods WHERE id = %s", (method_id,))
+    if not cur.fetchone():
+        cur.close()
+        conn.close()
+        flash("Bagian method tidak ditemukan.")
+        return redirect(url_for('tutorial_method'))
+
+    now_str = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+    cur.execute(
+        "UPDATE tutorial_methods SET title = %s, body_text = %s, sort_order = %s, updated_at = %s WHERE id = %s",
+        (title, body_text, sort_order, now_str, method_id)
+    )
+
+    img_obj = request.files.get('image_file')
+    if img_obj and img_obj.filename:
+        ext = os.path.splitext(img_obj.filename)[1].lower()
+        if ext not in IMAGE_EXTS:
+            conn.rollback()
+            cur.close()
+            conn.close()
+            flash("Format foto harus .png, .jpg, .jpeg, atau .webp.")
+            return redirect(url_for('tutorial_method'))
+        img_name = secure_filename(img_obj.filename) or f"method_img_{random.randint(1000,9999)}{ext}"
+        img_bytes = img_obj.read()
+        cur.execute(
+            "UPDATE tutorial_methods SET image_file = %s, image_data = %s, image_mime = %s WHERE id = %s",
+            (img_name, bytes(img_bytes), img_obj.mimetype or 'image/png', method_id)
+        )
+
+    vid_obj = request.files.get('video_file')
+    if vid_obj and vid_obj.filename:
+        ext = os.path.splitext(vid_obj.filename)[1].lower()
+        if ext not in VIDEO_EXTS:
+            conn.rollback()
+            cur.close()
+            conn.close()
+            flash("Format video harus .mp4, .webm, .mov, atau .m4v.")
+            return redirect(url_for('tutorial_method'))
+        vid_name = secure_filename(vid_obj.filename) or f"method_vid_{random.randint(1000,9999)}{ext}"
+        vid_bytes = vid_obj.read()
+        cur.execute(
+            "UPDATE tutorial_methods SET video_file = %s, video_data = %s, video_mime = %s WHERE id = %s",
+            (vid_name, bytes(vid_bytes), vid_obj.mimetype or 'video/mp4', method_id)
+        )
+
+    conn.commit()
+    cur.close()
+    conn.close()
+    flash(f"Bagian '{title}' berhasil diperbarui.")
+    return redirect(url_for('tutorial_method'))
+
+@app.route('/tutorial-method/delete/<int:method_id>', methods=['POST'])
+def delete_tutorial_method(method_id):
+    if not admin_unlocked():
+        return redirect(url_for('admin_pin_verify'))
+    conn = get_db()
+    cur = conn.cursor()
+    cur.execute("DELETE FROM tutorial_methods WHERE id = %s RETURNING title", (method_id,))
+    deleted = cur.fetchone()
+    conn.commit()
+    cur.close()
+    conn.close()
+    flash(f"Bagian '{deleted['title']}' dihapus." if deleted else "Bagian tidak ditemukan.")
+    return redirect(url_for('tutorial_method'))
+
 @app.route('/riwayat-transaksi')
 def riwayat_transaksi():
     if not session.get('user_id'):
@@ -1368,7 +1929,7 @@ def refund_page():
         saved_qris = qris_bytes = qris_mime = None
         if qris_file_obj and qris_file_obj.filename:
             ext = os.path.splitext(qris_file_obj.filename)[1].lower()
-            if ext not in {'.png', '.jpg', '.jpeg', '.webp'}:
+            if ext not in IMAGE_EXTS:
                 flash("Format QRIS harus gambar (.png, .jpg, .jpeg, .webp).")
                 cur.close()
                 conn.close()
@@ -1792,7 +2353,7 @@ def checkout_submit():
         return redirect(url_for('index'))
 
     ext = os.path.splitext(proof_file_obj.filename)[1].lower()
-    if ext not in {'.png', '.jpg', '.jpeg', '.webp'}:
+    if ext not in IMAGE_EXTS:
         flash("Format bukti harus gambar (.png, .jpg, .jpeg, .webp).")
         return redirect(url_for('index'))
 
@@ -1862,7 +2423,7 @@ def order_detail(invoice):
         file = request.files['proof']
         if file and file.filename:
             ext = os.path.splitext(file.filename)[1].lower()
-            if ext not in {'.png', '.jpg', '.jpeg', '.webp'}:
+            if ext not in IMAGE_EXTS:
                 cur.close()
                 conn.close()
                 flash("Format bukti harus gambar (.png, .jpg, .jpeg, .webp).")
