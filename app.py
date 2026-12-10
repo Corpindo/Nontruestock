@@ -195,21 +195,6 @@ def init_db():
             created_at TEXT NOT NULL,
             replied_at TEXT
         )''')
-        cur.execute('''CREATE TABLE IF NOT EXISTS app_settings (
-            key TEXT PRIMARY KEY,
-            value TEXT NOT NULL
-        )''')
-        cur.execute('''
-            INSERT INTO app_settings (key, value) VALUES ('maintenance_enabled', '0')
-            ON CONFLICT (key) DO NOTHING
-        ''')
-        cur.execute('''
-            INSERT INTO app_settings (key, value) VALUES (
-                'maintenance_message',
-                'Sistem sedang dalam pemeliharaan rutin. Silakan coba lagi beberapa saat lagi.'
-            )
-            ON CONFLICT (key) DO NOTHING
-        ''')
 
         for idx, (slug, item) in enumerate(DEFAULT_VARIANTS.items()):
             cur.execute('''
@@ -231,121 +216,13 @@ def init_db():
     finally:
         conn.close()
 
-def admin_unlocked():
-    return bool(session.get('user_id') and session.get('is_admin') and session.get('admin_pin_ok'))
-
-def get_maintenance_config(cur):
-    cur.execute("SELECT key, value FROM app_settings WHERE key IN ('maintenance_enabled', 'maintenance_message')")
-    rows = {r['key']: r['value'] for r in cur.fetchall()}
-    enabled = rows.get('maintenance_enabled', '0') == '1'
-    message = rows.get('maintenance_message') or 'Sistem sedang dalam pemeliharaan rutin. Silakan coba lagi beberapa saat lagi.'
-    return enabled, message
-
-MAINTENANCE_HTML = '''
-<!DOCTYPE html>
-<html lang="id">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Maintenance Mode — NONTRUESTOCK</title>
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
-    <style>
-        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Plus Jakarta Sans', sans-serif; }
-        body {
-            min-height: 100vh;
-            background: radial-gradient(circle at top, #0b1f42 0%, #050f21 70%, #030914 100%);
-            color: #f8fafc;
-            padding: 16px;
-        }
-        .top-popup {
-            max-width: 760px;
-            margin: 0 auto;
-            background: linear-gradient(145deg, rgba(12, 30, 64, 0.98) 0%, rgba(18, 46, 94, 0.98) 100%);
-            border: 1.5px solid rgba(251, 191, 36, 0.55);
-            border-radius: 14px;
-            padding: 16px 18px;
-            box-shadow: 0 14px 32px rgba(2, 8, 20, 0.75);
-            display: flex;
-            flex-direction: column;
-            gap: 10px;
-        }
-        .top-popup-head {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 10px;
-            flex-wrap: wrap;
-        }
-        .m-badge {
-            display: inline-block;
-            padding: 4px 10px;
-            border-radius: 99px;
-            font-size: 0.72rem;
-            font-weight: 800;
-            background: rgba(245, 158, 11, 0.22);
-            color: #fcd34d;
-            border: 1px solid rgba(252, 211, 77, 0.4);
-        }
-        .top-popup h1 { font-size: 1.15rem; font-weight: 800; color: #ffffff; }
-        .top-popup p { color: #e2e8f0; font-size: 0.88rem; line-height: 1.5; }
-        .m-actions { display: flex; gap: 8px; flex-wrap: wrap; }
-        .m-btn {
-            padding: 7px 14px;
-            border-radius: 9px;
-            font-size: 0.82rem;
-            font-weight: 700;
-            text-decoration: none;
-            background: #2563eb;
-            color: #ffffff;
-        }
-        .m-btn.secondary {
-            background: rgba(5, 15, 34, 0.8);
-            border: 1px solid rgba(125, 211, 252, 0.35);
-            color: #e2e8f0;
-        }
-    </style>
-</head>
-<body>
-    <div class="top-popup" role="alert">
-        <div class="top-popup-head">
-            <h1>Sedang Dalam Perbaikan</h1>
-            <span class="m-badge">MAINTENANCE MODE AKTIF</span>
-        </div>
-        <p>{{ message }}</p>
-        <div class="m-actions">
-            <a href="/" class="m-btn">Cek Ulang</a>
-            <a href="/login" class="m-btn secondary">Login Admin</a>
-        </div>
-    </div>
-</body>
-</html>
-'''
-
 @app.before_request
-def ensure_db_and_maintenance():
+def ensure_db():
     if not _db_initialized:
         init_db()
-    if not DATABASE_URL:
-        return
-    if request.path.startswith('/static/'):
-        return
-    if request.path in ('/login', '/admin/pin', '/logout'):
-        return
-    if admin_unlocked():
-        return
 
-    conn = get_db()
-    try:
-        cur = conn.cursor()
-        enabled, message = get_maintenance_config(cur)
-        cur.close()
-    finally:
-        conn.close()
-
-    if enabled:
-        if request.path.startswith('/api/') or request.headers.get('X-Requested-With') == 'XMLHttpRequest':
-            return jsonify({"ok": False, "maintenance": True, "message": message}), 503
-        return render_template_string(MAINTENANCE_HTML, message=message), 503
+def admin_unlocked():
+    return bool(session.get('user_id') and session.get('is_admin') and session.get('admin_pin_ok'))
 
 def get_variants(cur):
     cur.execute("SELECT slug, name, badge, price, lines_text, description FROM variant_configs ORDER BY sort_order ASC, slug ASC")
@@ -2316,7 +2193,6 @@ def admin_panel():
     variants = get_variants(cur)
     stocks = get_stock_counts(cur, variants)
     total_stock = sum(stocks.values())
-    maintenance_enabled, maintenance_message = get_maintenance_config(cur)
 
     cur.execute("SELECT id, variant, filename, status, reserved_invoice, created_at FROM stock_files WHERE status = 'AVAILABLE' ORDER BY id DESC LIMIT 100")
     available_stock_files = cur.fetchall()
@@ -2346,7 +2222,7 @@ def admin_panel():
     <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
         <div>
             <h2 class="section-heading" style="font-size:1.5rem; margin-bottom:0;">Panel Kontrol Admin — NONTRUESTOCK</h2>
-            <span class="section-sub">Kelola pesanan, stok, varian, dan maintenance mode</span>
+            <span class="section-sub">Kelola pesanan, stok, dan varian</span>
         </div>
         <span style="font-size:0.78rem; color:#6ee7b7; font-weight:700;">● Fast Action Ready</span>
     </div>
@@ -2356,31 +2232,6 @@ def admin_panel():
         <div class="stat-card"><div class="stat-label">Pesanan</div><div class="stat-val" id="statTotalOrders">{{ total_orders }} Order</div></div>
         <div class="stat-card"><div class="stat-label">Omzet ACC</div><div class="stat-val" id="statTotalRevenue" style="color:#38bdf8;">{{ total_revenue | rp }}</div></div>
         <div class="stat-card"><div class="stat-label">Stok Aktif</div><div class="stat-val" id="statTotalStock" style="color:#7dd3fc;">{{ total_stock }} File</div></div>
-    </div>
-
-    <div class="card" style="margin-bottom:18px;">
-        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
-            <h3 style="font-size:1.08rem; font-weight:800; color:#ffffff;">🛠 Kontrol Maintenance Mode</h3>
-            {% if maintenance_enabled %}
-                <span class="status-pill st-PENDING">AKTIF (Buyer Terblokir)</span>
-            {% else %}
-                <span class="status-pill st-APPROVED">NONAKTIF (Normal)</span>
-            {% endif %}
-        </div>
-        <form action="/admin/maintenance" method="POST" style="display:flex; flex-direction:column; gap:10px;">
-            <div class="form-group" style="margin-bottom:0;">
-                <label>Status Maintenance</label>
-                <select name="maintenance_enabled">
-                    <option value="0" {% if not maintenance_enabled %}selected{% endif %}>Nonaktif (Situs Buka Normal)</option>
-                    <option value="1" {% if maintenance_enabled %}selected{% endif %}>Aktif (Blokir Buyer &amp; Tampilkan Popup Atas)</option>
-                </select>
-            </div>
-            <div class="form-group" style="margin-bottom:0;">
-                <label>Pesan Maintenance (Ditampilkan ke Pengunjung / Buyer)</label>
-                <input type="text" name="maintenance_message" value="{{ maintenance_message }}" required>
-            </div>
-            <button type="submit" class="btn btn-primary" style="width:fit-content;">Simpan Pengaturan Maintenance</button>
-        </form>
     </div>
 
     <div class="card" style="margin-bottom:18px;">
@@ -2882,8 +2733,6 @@ def admin_panel():
         html,
         stocks=stocks,
         total_stock=total_stock,
-        maintenance_enabled=maintenance_enabled,
-        maintenance_message=maintenance_message,
         available_stock_files=available_stock_files,
         orders=orders,
         users=users,
@@ -2897,32 +2746,6 @@ def admin_panel():
         variants=variants,
         variants_json=variants_json
     )
-
-@app.route('/admin/maintenance', methods=['POST'])
-def update_maintenance_mode():
-    if not admin_unlocked():
-        return redirect(url_for('admin_pin_verify'))
-    enabled = '1' if request.form.get('maintenance_enabled') == '1' else '0'
-    message = (request.form.get('maintenance_message') or '').strip()
-    if not message:
-        message = 'Sistem sedang dalam pemeliharaan rutin. Silakan coba lagi beberapa saat lagi.'
-
-    conn = get_db()
-    cur = conn.cursor()
-    cur.execute('''
-        INSERT INTO app_settings (key, value) VALUES ('maintenance_enabled', %s)
-        ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value
-    ''', (enabled,))
-    cur.execute('''
-        INSERT INTO app_settings (key, value) VALUES ('maintenance_message', %s)
-        ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value
-    ''', (message,))
-    conn.commit()
-    cur.close()
-    conn.close()
-
-    flash("Maintenance mode AKTIF — pembeli/pengunjung terblokir & melihat popup atas, admin tetap akses penuh." if enabled == '1' else "Maintenance mode NONAKTIF — situs kembali normal.")
-    return redirect(url_for('admin_panel'))
 
 @app.route('/api/admin/state')
 def api_admin_state():
