@@ -41,7 +41,7 @@ DEFAULT_VARIANTS = {
         'badge': 'BULK PACK',
         'price': 10000,
         'lines': '1.000 Data / File (.txt)',
-        'desc': 'Nontrue non fresh, 1 file berisi 1000 data akun. (Tidak valid 100% valid)'
+        'desc': 'Nontrue non fresh, 1 file berisi 1000 data akun. (Tidak 100% valid)'
     },
     'valid': {
         'name': 'Nontrue all valid (100% valid)',
@@ -255,55 +255,62 @@ MAINTENANCE_HTML = '''
             min-height: 100vh;
             background: radial-gradient(circle at top, #0b1f42 0%, #050f21 70%, #030914 100%);
             color: #f8fafc;
+            padding: 16px;
+        }
+        .top-popup {
+            max-width: 760px;
+            margin: 0 auto;
+            background: linear-gradient(145deg, rgba(12, 30, 64, 0.98) 0%, rgba(18, 46, 94, 0.98) 100%);
+            border: 1.5px solid rgba(251, 191, 36, 0.55);
+            border-radius: 14px;
+            padding: 16px 18px;
+            box-shadow: 0 14px 32px rgba(2, 8, 20, 0.75);
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        .top-popup-head {
             display: flex;
             align-items: center;
-            justify-content: center;
-            padding: 20px;
-        }
-        .m-card {
-            max-width: 520px;
-            width: 100%;
-            background: linear-gradient(145deg, rgba(9, 24, 52, 0.96) 0%, rgba(13, 36, 76, 0.95) 100%);
-            border: 1.5px solid rgba(125, 211, 252, 0.28);
-            border-radius: 20px;
-            padding: 32px 26px;
-            text-align: center;
-            box-shadow: 0 20px 45px rgba(2, 8, 20, 0.75);
+            justify-content: space-between;
+            gap: 10px;
+            flex-wrap: wrap;
         }
         .m-badge {
             display: inline-block;
-            padding: 5px 12px;
+            padding: 4px 10px;
             border-radius: 99px;
-            font-size: 0.75rem;
+            font-size: 0.72rem;
             font-weight: 800;
-            background: rgba(245, 158, 11, 0.2);
+            background: rgba(245, 158, 11, 0.22);
             color: #fcd34d;
-            border: 1px solid rgba(252, 211, 77, 0.35);
-            margin-bottom: 14px;
+            border: 1px solid rgba(252, 211, 77, 0.4);
         }
-        h1 { font-size: 1.65rem; font-weight: 800; margin-bottom: 10px; }
-        p { color: #cbd5e1; font-size: 0.94rem; line-height: 1.6; margin-bottom: 22px; }
-        .m-actions { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+        .top-popup h1 { font-size: 1.15rem; font-weight: 800; color: #ffffff; }
+        .top-popup p { color: #e2e8f0; font-size: 0.88rem; line-height: 1.5; }
+        .m-actions { display: flex; gap: 8px; flex-wrap: wrap; }
         .m-btn {
-            padding: 9px 16px;
-            border-radius: 10px;
-            font-size: 0.86rem;
+            padding: 7px 14px;
+            border-radius: 9px;
+            font-size: 0.82rem;
             font-weight: 700;
             text-decoration: none;
             background: #2563eb;
             color: #ffffff;
         }
         .m-btn.secondary {
-            background: rgba(9, 24, 52, 0.85);
-            border: 1.5px solid rgba(125, 211, 252, 0.3);
+            background: rgba(5, 15, 34, 0.8);
+            border: 1px solid rgba(125, 211, 252, 0.35);
             color: #e2e8f0;
         }
     </style>
 </head>
 <body>
-    <div class="m-card">
-        <div class="m-badge">🛠 MAINTENANCE MODE AKTIF</div>
-        <h1>Sedang Dalam Perbaikan</h1>
+    <div class="top-popup" role="alert">
+        <div class="top-popup-head">
+            <h1>Sedang Dalam Perbaikan</h1>
+            <span class="m-badge">MAINTENANCE MODE AKTIF</span>
+        </div>
         <p>{{ message }}</p>
         <div class="m-actions">
             <a href="/" class="m-btn">Cek Ulang</a>
@@ -2365,11 +2372,11 @@ def admin_panel():
                 <label>Status Maintenance</label>
                 <select name="maintenance_enabled">
                     <option value="0" {% if not maintenance_enabled %}selected{% endif %}>Nonaktif (Situs Buka Normal)</option>
-                    <option value="1" {% if maintenance_enabled %}selected{% endif %}>Aktif (Tampilkan Halaman Maintenance ke Buyer)</option>
+                    <option value="1" {% if maintenance_enabled %}selected{% endif %}>Aktif (Blokir Buyer &amp; Tampilkan Popup Atas)</option>
                 </select>
             </div>
             <div class="form-group" style="margin-bottom:0;">
-                <label>Pesan Maintenance (Ditampilkan ke Pengunjung)</label>
+                <label>Pesan Maintenance (Ditampilkan ke Pengunjung / Buyer)</label>
                 <input type="text" name="maintenance_message" value="{{ maintenance_message }}" required>
             </div>
             <button type="submit" class="btn btn-primary" style="width:fit-content;">Simpan Pengaturan Maintenance</button>
@@ -2914,7 +2921,7 @@ def update_maintenance_mode():
     cur.close()
     conn.close()
 
-    flash("Maintenance mode AKTIF — pembeli/pengunjung sementara diarahkan ke halaman maintenance." if enabled == '1' else "Maintenance mode NONAKTIF — situs kembali normal.")
+    flash("Maintenance mode AKTIF — pembeli/pengunjung terblokir & melihat popup atas, admin tetap akses penuh." if enabled == '1' else "Maintenance mode NONAKTIF — situs kembali normal.")
     return redirect(url_for('admin_panel'))
 
 @app.route('/api/admin/state')
