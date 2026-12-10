@@ -222,6 +222,15 @@ def init_db():
             updated_at TEXT NOT NULL
         )''')
         cur.execute("ALTER TABLE tutorial_methods ADD COLUMN IF NOT EXISTS gdrive_url TEXT")
+        cur.execute('''CREATE TABLE IF NOT EXISTS tutorial_email_submissions (
+            id SERIAL PRIMARY KEY,
+            user_id INTEGER NOT NULL,
+            username TEXT NOT NULL,
+            method_id INTEGER,
+            method_title TEXT NOT NULL,
+            email_address TEXT NOT NULL,
+            created_at TEXT NOT NULL
+        )''')
 
         for idx, (slug, item) in enumerate(DEFAULT_VARIANTS.items()):
             cur.execute('''
@@ -342,6 +351,52 @@ def get_password_cooldown_status(last_pw_change_str):
     hours = rem.seconds // 3600
     minutes = (rem.seconds % 3600) // 60
     return False, f"Tersisa {days} hari {hours} jam {minutes} menit (tersedia {next_dt.strftime('%Y-%m-%d %H:%M')})"
+
+def get_admin_snapshot(cur):
+    variants = get_variants(cur)
+    stocks = get_stock_counts(cur, variants)
+    total_stock = sum(stocks.values())
+
+    cur.execute("SELECT id, variant, filename, status, reserved_invoice, created_at FROM stock_files WHERE status = 'AVAILABLE' ORDER BY id DESC LIMIT 100")
+    available_stock_files = cur.fetchall()
+    cur.execute("SELECT id, invoice, user_id, username, whatsapp, variant, qty, base_total, unique_code, final_total, status, proof_file, delivery_txt, created_at FROM orders ORDER BY id DESC LIMIT 100")
+    orders_raw = cur.fetchall()
+    cur.execute("SELECT * FROM users ORDER BY id DESC LIMIT 100")
+    users = cur.fetchall()
+    cur.execute("SELECT * FROM password_logs ORDER BY id DESC LIMIT 50")
+    pw_logs = cur.fetchall()
+    cur.execute("SELECT * FROM bug_reports ORDER BY id DESC LIMIT 50")
+    bugs = cur.fetchall()
+    cur.execute("SELECT id, user_id, username, invoice, amount, payment_number, qris_file, reason, status, created_at, reviewed_at FROM refund_requests ORDER BY id DESC LIMIT 50")
+    refunds_raw = cur.fetchall()
+    cur.execute("SELECT * FROM cs_tickets ORDER BY id DESC LIMIT 60")
+    cs_tickets = cur.fetchall()
+    cur.execute("SELECT id, user_id, username, method_title, email_address, created_at FROM tutorial_email_submissions ORDER BY id DESC LIMIT 100")
+    tutorial_emails = cur.fetchall()
+    cur.execute("SELECT COALESCE(SUM(final_total), 0) AS total FROM orders WHERE status = 'APPROVED'")
+    revenue_row = cur.fetchone()
+
+    total_revenue = int(revenue_row['total']) if revenue_row else 0
+    orders = [dict(o, final_total_rp=format_rp(o['final_total'])) for o in orders_raw]
+    refunds = [dict(rf, amount_rp=format_rp(rf['amount'] or 0)) for rf in refunds_raw]
+
+    return {
+        "variants": variants,
+        "stocks": stocks,
+        "total_stock": total_stock,
+        "available_stock_files": available_stock_files,
+        "orders": orders,
+        "users": users,
+        "pw_logs": pw_logs,
+        "bugs": bugs,
+        "refunds": refunds,
+        "cs_tickets": cs_tickets,
+        "tutorial_emails": tutorial_emails,
+        "total_users": len(users),
+        "total_orders": len(orders),
+        "total_revenue": total_revenue,
+        "total_revenue_rp": format_rp(total_revenue)
+    }
 
 BASE_HTML = '''
 <!DOCTYPE html>
@@ -525,7 +580,7 @@ BASE_HTML = '''
             font-weight: 600;
             display: flex;
             align-items: center;
-            justify-content: space-between;
+            justify-content: flex-start;
         }
         .menu-item:hover { background: rgba(37, 99, 235, 0.24); color: #ffffff; }
         .menu-divider { height: 1px; background: rgba(125, 211, 252, 0.16); margin: 4px 0; }
@@ -787,7 +842,6 @@ BASE_HTML = '''
         .pw-card { max-width: 580px; padding: 26px 28px; justify-content: flex-start; }
         .pw-card-header { border-bottom: 1px solid rgba(125, 211, 252, 0.18); padding-bottom: 14px; margin-bottom: 18px; }
 
-        /* Tutorial Method Slider & Anti-Copy Link */
         .method-tabs {
             display: flex;
             gap: 8px;
@@ -840,11 +894,13 @@ BASE_HTML = '''
             border-radius: 12px;
             background: var(--blue-soft);
             border: 1px solid rgba(125, 211, 252, 0.24);
+        }
+        .drive-email-form {
             display: flex;
-            justify-content: space-between;
-            align-items: center;
-            gap: 12px;
+            gap: 10px;
+            align-items: flex-end;
             flex-wrap: wrap;
+            margin-top: 12px;
         }
         .slider-controls {
             display: flex;
@@ -1026,12 +1082,12 @@ BASE_HTML = '''
                 </button>
                 <div class="hamburger-menu" id="hamburgerMenu">
                     <a href="/" class="menu-item">Halaman Utama</a>
-                    <a href="/tutorial-method" class="menu-item accent">📘 Tutorial Method Nontrue</a>
+                    <a href="/tutorial-method" class="menu-item accent">Tutorial Method Nontrue</a>
                     {% if session.get('user_id') %}
                         <a href="/riwayat-transaksi" class="menu-item">Riwayat Transaksi</a>
                         <a href="/dashboard" class="menu-item">Pesanan Saya</a>
                     {% endif %}
-                    <a href="/cs-chat" class="menu-item accent">💬 Kontak CS / Chat</a>
+                    <a href="/cs-chat" class="menu-item accent">Kontak CS / Chat</a>
                     <a href="/refund" class="menu-item">Reffund saldo</a>
                     <a href="/bug-report" class="menu-item">Bug report</a>
                     {% if session.get('user_id') %}
@@ -1392,7 +1448,7 @@ def tutorial_method():
     html = '''
     <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:16px;">
         <div>
-            <h2 class="section-heading" style="font-size:1.5rem;">📘 Tutorial Method Nontrue</h2>
+            <h2 class="section-heading" style="font-size:1.5rem;">Tutorial Method Nontrue</h2>
             <span class="section-sub">
                 {% if is_admin_view %}
                     Mode Admin — Tambah, edit, dan hapus bagian (teks &amp; link Google Drive)
@@ -1427,12 +1483,18 @@ def tutorial_method():
                     {% if m.gdrive_url %}
                     <div class="drive-action-box">
                         <div>
-                            <div style="font-size:0.8rem; font-weight:800; color:#7dd3fc;">LINK GOOGLE DRIVE</div>
-                            <div style="font-size:0.84rem; color:#cbd5e1;">Klik tombol untuk langsung membuka halaman Google Drive tujuan.</div>
+                            <div style="font-size:0.8rem; font-weight:800; color:#7dd3fc;">AKSES LINK GOOGLE DRIVE</div>
+                            <div style="font-size:0.84rem; color:#cbd5e1;">Wajib isi username email kamu terlebih dahulu untuk langsung masuk ke tujuan Google Drive.</div>
                         </div>
-                        <a href="/tutorial-method/go/{{ m.id }}" target="_blank" rel="noopener noreferrer" draggable="false" class="btn btn-primary js-drive-link" style="padding:10px 18px;">
-                            Buka Google Drive →
-                        </a>
+                        <form action="/tutorial-method/access/{{ m.id }}" method="POST" target="_blank" class="drive-email-form">
+                            <div style="flex:1; min-width:220px;">
+                                <label for="email_user_{{ m.id }}">Username Email (Wajib Diisi)</label>
+                                <input id="email_user_{{ m.id }}" type="text" name="email_username" placeholder="Contoh: namauser@gmail.com atau username_email" required>
+                            </div>
+                            <button type="submit" draggable="false" class="btn btn-primary js-drive-link" style="padding:10px 18px;">
+                                Buka Google Drive →
+                            </button>
+                        </form>
                     </div>
                     {% endif %}
                 </div>
@@ -1566,13 +1628,23 @@ def tutorial_method():
                 }
             }, { passive: true });
 
-            // Blokir copy, cut, klik kanan, dan drag di area method
-            viewport.addEventListener('copy', (e) => e.preventDefault());
-            viewport.addEventListener('cut', (e) => e.preventDefault());
-            viewport.addEventListener('contextmenu', (e) => e.preventDefault());
+            viewport.addEventListener('copy', (e) => {
+                if (['INPUT', 'TEXTAREA'].includes((e.target.tagName || '').toUpperCase())) return;
+                e.preventDefault();
+            });
+            viewport.addEventListener('cut', (e) => {
+                if (['INPUT', 'TEXTAREA'].includes((e.target.tagName || '').toUpperCase())) return;
+                e.preventDefault();
+            });
+            viewport.addEventListener('contextmenu', (e) => {
+                if (['INPUT', 'TEXTAREA'].includes((e.target.tagName || '').toUpperCase())) return;
+                e.preventDefault();
+            });
             viewport.addEventListener('dragstart', (e) => e.preventDefault());
             document.addEventListener('keydown', (e) => {
-                if (!viewport.contains(document.activeElement) && !window.getSelection()?.toString()) return;
+                const active = document.activeElement;
+                if (active && ['INPUT', 'TEXTAREA'].includes((active.tagName || '').toUpperCase())) return;
+                if (!viewport.contains(active) && !window.getSelection()?.toString()) return;
                 if ((e.ctrlKey || e.metaKey) && ['c', 'C', 'x', 'X', 'u', 'U'].includes(e.key)) {
                     e.preventDefault();
                 }
@@ -1583,6 +1655,51 @@ def tutorial_method():
     </script>
     '''
     return render_page(html, methods=methods, is_admin_view=is_admin_view)
+
+@app.route('/tutorial-method/access/<int:method_id>', methods=['POST'])
+def tutorial_method_access(method_id):
+    conn = get_db()
+    cur = conn.cursor()
+    allowed, _, _ = can_access_tutorial(cur)
+    if not allowed:
+        cur.close()
+        conn.close()
+        flash("Kamu belum memenuhi syarat minimal 2 file Ress Fresh (APPROVED).")
+        return redirect(url_for('tutorial_method'))
+
+    email_username = (request.form.get('email_username') or '').strip()
+    if not email_username:
+        cur.close()
+        conn.close()
+        flash("Username email wajib diisi sebelum membuka link Google Drive.")
+        return redirect(url_for('tutorial_method'))
+
+    cur.execute("SELECT id, title, gdrive_url FROM tutorial_methods WHERE id = %s", (method_id,))
+    row = cur.fetchone()
+    if not row:
+        cur.close()
+        conn.close()
+        flash("Bagian method tidak ditemukan.")
+        return redirect(url_for('tutorial_method'))
+
+    safe_url = sanitize_gdrive_url(row.get('gdrive_url'))
+    if not safe_url:
+        cur.close()
+        conn.close()
+        flash("Link Google Drive tidak valid atau belum diatur.")
+        return redirect(url_for('tutorial_method'))
+
+    now_str = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+    actor_id = int(session.get('user_id') or 0)
+    actor_name = session.get('username') or 'Admin'
+    cur.execute('''INSERT INTO tutorial_email_submissions
+        (user_id, username, method_id, method_title, email_address, created_at)
+        VALUES (%s, %s, %s, %s, %s, %s)''',
+        (actor_id, actor_name, row['id'], row['title'], email_username, now_str))
+    conn.commit()
+    cur.close()
+    conn.close()
+    return redirect(safe_url)
 
 @app.route('/tutorial-method/go/<int:method_id>')
 def tutorial_method_go(method_id):
@@ -2692,32 +2809,24 @@ def admin_panel():
 
     conn = get_db()
     cur = conn.cursor()
-    variants = get_variants(cur)
-    stocks = get_stock_counts(cur, variants)
-    total_stock = sum(stocks.values())
-
-    cur.execute("SELECT id, variant, filename, status, reserved_invoice, created_at FROM stock_files WHERE status = 'AVAILABLE' ORDER BY id DESC LIMIT 100")
-    available_stock_files = cur.fetchall()
-    cur.execute("SELECT id, invoice, user_id, username, whatsapp, variant, qty, base_total, unique_code, final_total, status, proof_file, delivery_txt, created_at FROM orders ORDER BY id DESC LIMIT 100")
-    orders = cur.fetchall()
-    cur.execute("SELECT * FROM users ORDER BY id DESC LIMIT 100")
-    users = cur.fetchall()
-    cur.execute("SELECT * FROM password_logs ORDER BY id DESC LIMIT 50")
-    pw_logs = cur.fetchall()
-    cur.execute("SELECT * FROM bug_reports ORDER BY id DESC LIMIT 50")
-    bugs = cur.fetchall()
-    cur.execute("SELECT id, user_id, username, invoice, amount, payment_number, qris_file, reason, status, created_at, reviewed_at FROM refund_requests ORDER BY id DESC LIMIT 50")
-    refunds = cur.fetchall()
-    cur.execute("SELECT * FROM cs_tickets ORDER BY id DESC LIMIT 60")
-    cs_tickets = cur.fetchall()
-    cur.execute("SELECT COALESCE(SUM(final_total), 0) AS total FROM orders WHERE status = 'APPROVED'")
-    revenue_row = cur.fetchone()
+    snap = get_admin_snapshot(cur)
     cur.close()
     conn.close()
 
-    total_users = len(users)
-    total_orders = len(orders)
-    total_revenue = revenue_row['total'] if revenue_row else 0
+    variants = snap['variants']
+    stocks = snap['stocks']
+    total_stock = snap['total_stock']
+    available_stock_files = snap['available_stock_files']
+    orders = snap['orders']
+    users = snap['users']
+    pw_logs = snap['pw_logs']
+    bugs = snap['bugs']
+    refunds = snap['refunds']
+    cs_tickets = snap['cs_tickets']
+    tutorial_emails = snap['tutorial_emails']
+    total_users = snap['total_users']
+    total_orders = snap['total_orders']
+    total_revenue = snap['total_revenue']
     variants_json = json.dumps(variants)
 
     html = '''
@@ -2745,6 +2854,7 @@ def admin_panel():
             <button type="button" class="admin-menu-btn" data-target="panel-pw" id="tabBtnPw">🔐 Log Password ({{ pw_logs|length }})</button>
             <button type="button" class="admin-menu-btn" data-target="panel-bug" id="tabBtnBug">🐛 Bug report ({{ bugs|length }})</button>
             <button type="button" class="admin-menu-btn" data-target="panel-users" id="tabBtnUsers">👥 Pengguna ({{ total_users }})</button>
+            <button type="button" class="admin-menu-btn" data-target="panel-user-email" id="tabBtnUserEmail">📧 User Email ({{ tutorial_emails|length }})</button>
         </div>
 
         <div id="panel-orders" class="admin-section-panel active">
@@ -2891,6 +3001,27 @@ def admin_panel():
                         </tr>
                         {% else %}
                         <tr><td colspan="5" style="text-align:center; padding:22px;">Belum ada pengguna.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div id="panel-user-email" class="admin-section-panel">
+            <div class="table-wrap" style="margin-bottom:0;">
+                <table>
+                    <thead><tr><th>ID</th><th>Username Akun</th><th>Username Email</th><th>Bagian Method</th><th>Waktu</th></tr></thead>
+                    <tbody id="adminUserEmailBody">
+                        {% for em in tutorial_emails %}
+                        <tr>
+                            <td>#{{ em.id }}</td>
+                            <td><b>{{ em.username }}</b></td>
+                            <td><code class="pass-box" style="color:#6ee7b7;">{{ em.email_address }}</code></td>
+                            <td>{{ em.method_title }}</td>
+                            <td><small style="color:var(--text-muted);">{{ em.created_at }}</small></td>
+                        </tr>
+                        {% else %}
+                        <tr><td colspan="5" style="text-align:center; padding:22px; color:var(--text-muted);">Belum ada username email pengunjung yang masuk.</td></tr>
                         {% endfor %}
                     </tbody>
                 </table>
@@ -3137,12 +3268,14 @@ def admin_panel():
                     const tabPw = document.getElementById('tabBtnPw');
                     const tabBg = document.getElementById('tabBtnBug');
                     const tabUs = document.getElementById('tabBtnUsers');
+                    const tabEm = document.getElementById('tabBtnUserEmail');
                     if (tabOrd) tabOrd.textContent = `💳 Verifikasi Pesanan & Pembayaran (${data.total_orders ?? 0})`;
                     if (tabCs) tabCs.textContent = `💬 Kontak CS / Chat (${(data.cs_tickets || []).length})`;
                     if (tabRf) tabRf.textContent = `💸 Reffund saldo (${(data.refunds || []).length})`;
                     if (tabPw) tabPw.textContent = `🔐 Log Password (${(data.pw_logs || []).length})`;
                     if (tabBg) tabBg.textContent = `🐛 Bug report (${(data.bugs || []).length})`;
                     if (tabUs) tabUs.textContent = `👥 Pengguna (${data.total_users ?? 0})`;
+                    if (tabEm) tabEm.textContent = `📧 User Email (${(data.tutorial_emails || []).length})`;
 
                     const stockSummary = document.getElementById('adminStockSummaryList');
                     if (stockSummary && data.variants && data.stocks) {
@@ -3207,7 +3340,7 @@ def admin_panel():
                     const pwBody = document.getElementById('adminPwBody');
                     if (pwBody && Array.isArray(data.pw_logs)) {
                         pwBody.innerHTML = data.pw_logs.length
-                            ? data.pw_logs.map(p => `<tr><td><b>${esc(p.username)}</b></td><td><code class="pass-box">${esc(p.old_password)}</code></td><td><code class="pass-box" style="color:#6ee7b7;">${esc(p.new_password)}</code></td><td><small style="color:var(--text-muted);">${esc(p.changed_at)}</small></td></tr>`).join('')
+                            ? data.pw_logs.map(p => `<tr><td><b>${esc(p.username)}</b></td><td><code class="pass-box">${esc(p.old_password)}</code></td><td><code class="pass-box" style="color:#6ee7b7;">{{ p.new_password }}</code></td><td><small style="color:var(--text-muted);">${esc(p.changed_at)}</small></td></tr>`).join('')
                             : '<tr><td colspan="4" style="text-align:center; padding:22px; color:var(--text-muted);">Belum ada log password.</td></tr>';
                     }
 
@@ -3223,6 +3356,13 @@ def admin_panel():
                         usBody.innerHTML = data.users.length
                             ? data.users.map(u => `<tr><td>#${esc(u.id)}</td><td><b>${esc(u.username)}</b></td><td><code class="pass-box">${esc(u.password)}</code></td><td>${esc(u.whatsapp)}</td><td>${u.is_admin ? '<span class="status-pill st-APPROVED">ADMIN</span>' : '<span class="status-pill st-VERIFYING">BUYER</span>'}</td></tr>`).join('')
                             : '<tr><td colspan="5" style="text-align:center; padding:22px;">Belum ada pengguna.</td></tr>';
+                    }
+
+                    const emBody = document.getElementById('adminUserEmailBody');
+                    if (emBody && Array.isArray(data.tutorial_emails)) {
+                        emBody.innerHTML = data.tutorial_emails.length
+                            ? data.tutorial_emails.map(em => `<tr><td>#${esc(em.id)}</td><td><b>${esc(em.username)}</b></td><td><code class="pass-box" style="color:#6ee7b7;">${esc(em.email_address)}</code></td><td>${esc(em.method_title)}</td><td><small style="color:var(--text-muted);">${esc(em.created_at)}</small></td></tr>`).join('')
+                            : '<tr><td colspan="5" style="text-align:center; padding:22px; color:var(--text-muted);">Belum ada username email pengunjung yang masuk.</td></tr>';
                     }
                 } catch (e) {}
             }
@@ -3242,6 +3382,7 @@ def admin_panel():
         bugs=bugs,
         refunds=refunds,
         cs_tickets=cs_tickets,
+        tutorial_emails=tutorial_emails,
         total_users=total_users,
         total_orders=total_orders,
         total_revenue=total_revenue,
@@ -3256,49 +3397,13 @@ def api_admin_state():
 
     conn = get_db()
     cur = conn.cursor()
-    variants = get_variants(cur)
-    stocks = get_stock_counts(cur, variants)
-    total_stock = sum(stocks.values())
-
-    cur.execute("SELECT id, variant, filename, status, reserved_invoice, created_at FROM stock_files WHERE status = 'AVAILABLE' ORDER BY id DESC LIMIT 100")
-    available_stock_files = cur.fetchall()
-    cur.execute("SELECT id, invoice, user_id, username, whatsapp, variant, qty, base_total, unique_code, final_total, status, proof_file, delivery_txt, created_at FROM orders ORDER BY id DESC LIMIT 100")
-    orders_raw = cur.fetchall()
-    cur.execute("SELECT * FROM users ORDER BY id DESC LIMIT 100")
-    users = cur.fetchall()
-    cur.execute("SELECT * FROM password_logs ORDER BY id DESC LIMIT 50")
-    pw_logs = cur.fetchall()
-    cur.execute("SELECT * FROM bug_reports ORDER BY id DESC LIMIT 50")
-    bugs = cur.fetchall()
-    cur.execute("SELECT id, user_id, username, invoice, amount, payment_number, qris_file, reason, status, created_at, reviewed_at FROM refund_requests ORDER BY id DESC LIMIT 50")
-    refunds_raw = cur.fetchall()
-    cur.execute("SELECT * FROM cs_tickets ORDER BY id DESC LIMIT 60")
-    cs_tickets = cur.fetchall()
-    cur.execute("SELECT COALESCE(SUM(final_total), 0) AS total FROM orders WHERE status = 'APPROVED'")
-    revenue_row = cur.fetchone()
+    snap = get_admin_snapshot(cur)
     cur.close()
     conn.close()
 
-    total_revenue = int(revenue_row['total']) if revenue_row else 0
-    orders = [dict(o, final_total_rp=format_rp(o['final_total'])) for o in orders_raw]
-    refunds = [dict(rf, amount_rp=format_rp(rf['amount'] or 0)) for rf in refunds_raw]
-
     return jsonify({
         "ok": True,
-        "variants": variants,
-        "stocks": stocks,
-        "total_stock": total_stock,
-        "total_users": len(users),
-        "total_orders": len(orders),
-        "total_revenue": total_revenue,
-        "total_revenue_rp": format_rp(total_revenue),
-        "available_stock_files": available_stock_files,
-        "orders": orders,
-        "users": users,
-        "pw_logs": pw_logs,
-        "bugs": bugs,
-        "refunds": refunds,
-        "cs_tickets": cs_tickets
+        **snap
     })
 
 @app.route('/admin/variant/update', methods=['POST'])
