@@ -27,6 +27,7 @@ REQUIRED_FRESH_FILES = 2
 PASSWORD_COOLDOWN_DAYS = 7
 ALNUM_8_PATTERN = re.compile(r'^[A-Za-z0-9]{8,}$')
 IMAGE_EXTS = {'.png', '.jpg', '.jpeg', '.webp'}
+IGNORED_VIEW_PREFIXES = ('/static/', '/api/', '/admin', '/proof/', '/refund-qris/', '/download', '/download-all', '/logout')
 
 BASE_DIR = os.path.abspath(os.path.dirname(__file__))
 STATIC_DIR = os.path.join(BASE_DIR, 'static')
@@ -241,6 +242,12 @@ def init_db():
             email_address TEXT NOT NULL,
             created_at TEXT NOT NULL
         )''')
+        cur.execute('''CREATE TABLE IF NOT EXISTS page_views (
+            path TEXT NOT NULL,
+            view_date TEXT NOT NULL,
+            total_views INTEGER DEFAULT 0,
+            PRIMARY KEY (path, view_date)
+        )''')
 
         for idx, (slug, item) in enumerate(DEFAULT_VARIANTS.items()):
             cur.execute('''
@@ -281,6 +288,39 @@ def handle_file_too_large(e):
 
 def admin_unlocked():
     return bool(session.get('user_id') and session.get('is_admin') and session.get('admin_pin_ok'))
+
+def record_web_view():
+    if request.method != 'GET':
+        return
+    if not DATABASE_URL or not _db_initialized:
+        return
+    if admin_unlocked():
+        return
+    path = request.path or '/'
+    if any(path == p or path.startswith(p) for p in IGNORED_VIEW_PREFIXES):
+        return
+
+    today_str = datetime.now().strftime('%Y-%m-%d')
+    try:
+        conn = get_db()
+        cur = conn.cursor()
+        cur.execute('''
+            INSERT INTO page_views (path, view_date, total_views)
+            VALUES (%s, %s, 1)
+            ON CONFLICT (path, view_date)
+            DO UPDATE SET total_views = page_views.total_views + 1
+        ''', (path, today_str))
+        conn.commit()
+        cur.close()
+        conn.close()
+    except Exception:
+        pass
+
+@app.after_request
+def track_web_view_after_request(response):
+    if response.status_code < 400:
+        record_web_view()
+    return response
 
 def get_fresh_approved_files(cur, user_id):
     if not user_id:
@@ -388,6 +428,20 @@ def get_admin_snapshot(cur):
     cur.execute("SELECT COALESCE(SUM(final_total), 0) AS total FROM orders WHERE status = 'APPROVED'")
     revenue_row = cur.fetchone()
 
+    today_str = datetime.now().strftime('%Y-%m-%d')
+    cur.execute("SELECT COALESCE(SUM(total_views), 0) AS total FROM page_views")
+    total_web_views = int((cur.fetchone() or {}).get('total') or 0)
+    cur.execute("SELECT COALESCE(SUM(total_views), 0) AS total FROM page_views WHERE view_date = %s", (today_str,))
+    today_web_views = int((cur.fetchone() or {}).get('total') or 0)
+    cur.execute('''
+        SELECT path, COALESCE(SUM(total_views), 0) AS views
+        FROM page_views
+        GROUP BY path
+        ORDER BY views DESC, path ASC
+        LIMIT 20
+    ''')
+    web_views_by_path = cur.fetchall()
+
     total_revenue = int(revenue_row['total']) if revenue_row else 0
     orders = [dict(o, final_total_rp=format_rp(o['final_total'])) for o in orders_raw]
     refunds = [dict(rf, amount_rp=format_rp(rf['amount'] or 0)) for rf in refunds_raw]
@@ -408,7 +462,10 @@ def get_admin_snapshot(cur):
         "total_users": len(users),
         "total_orders": len(orders),
         "total_revenue": total_revenue,
-        "total_revenue_rp": format_rp(total_revenue)
+        "total_revenue_rp": format_rp(total_revenue),
+        "total_web_views": total_web_views,
+        "today_web_views": today_web_views,
+        "web_views_by_path": web_views_by_path
     }
 
 BASE_HTML = '''
@@ -2898,6 +2955,9 @@ def admin_panel():
     total_users = snap['total_users']
     total_orders = snap['total_orders']
     total_revenue = snap['total_revenue']
+    total_web_views = snap['total_web_views']
+    today_web_views = snap['today_web_views']
+    web_views_by_path = snap['web_views_by_path']
     variants_json = json.dumps(variants)
 
     html = '''
@@ -2927,6 +2987,7 @@ def admin_panel():
             <button type="button" class="admin-menu-btn" data-target="panel-bug" id="tabBtnBug">🐛 Bug report ({{ bugs|length }})</button>
             <button type="button" class="admin-menu-btn" data-target="panel-users" id="tabBtnUsers">👥 Pengguna ({{ total_users }})</button>
             <button type="button" class="admin-menu-btn" data-target="panel-user-email" id="tabBtnUserEmail">📧 User Email ({{ tutorial_emails|length }})</button>
+            <button type="button" class="admin-menu-btn" data-target="panel-web-views" id="tabBtnWebViews">👁 Web Views ({{ total_web_views }})</button>
         </div>
 
         <div id="panel-orders" class="admin-section-panel active">
@@ -3123,6 +3184,34 @@ def admin_panel():
                         </tr>
                         {% else %}
                         <tr><td colspan="5" style="text-align:center; padding:22px; color:var(--text-muted);">Belum ada username email pengunjung yang masuk.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div id="panel-web-views" class="admin-section-panel">
+            <div class="grid-2" style="margin-bottom:14px;">
+                <div class="stat-card">
+                    <div class="stat-label">Total Web Views</div>
+                    <div class="stat-val" id="statTotalWebViews" style="color:#38bdf8;">{{ total_web_views }}</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">Web Views Hari Ini</div>
+                    <div class="stat-val" id="statTodayWebViews" style="color:#6ee7b7;">{{ today_web_views }}</div>
+                </div>
+            </div>
+            <div class="table-wrap" style="margin-bottom:0;">
+                <table>
+                    <thead><tr><th>Halaman / Path</th><th>Total Views</th></tr></thead>
+                    <tbody id="adminWebViewsBody">
+                        {% for wv in web_views_by_path %}
+                        <tr>
+                            <td><code class="pass-box">{{ wv.path }}</code></td>
+                            <td><b>{{ wv.views }}</b></td>
+                        </tr>
+                        {% else %}
+                        <tr><td colspan="2" style="text-align:center; padding:22px; color:var(--text-muted);">Belum ada data web views.</td></tr>
                         {% endfor %}
                     </tbody>
                 </table>
@@ -3371,6 +3460,7 @@ def admin_panel():
                     const tabBg = document.getElementById('tabBtnBug');
                     const tabUs = document.getElementById('tabBtnUsers');
                     const tabEm = document.getElementById('tabBtnUserEmail');
+                    const tabWv = document.getElementById('tabBtnWebViews');
                     if (tabOrd) tabOrd.textContent = `💳 Verifikasi Pesanan & Pembayaran (${data.total_orders ?? 0})`;
                     if (tabCs) tabCs.textContent = `💬 Kontak CS / Chat (${(data.cs_tickets || []).length})`;
                     if (tabRf) tabRf.textContent = `💸 Reffund saldo (${(data.refunds || []).length})`;
@@ -3379,6 +3469,19 @@ def admin_panel():
                     if (tabBg) tabBg.textContent = `🐛 Bug report (${(data.bugs || []).length})`;
                     if (tabUs) tabUs.textContent = `👥 Pengguna (${data.total_users ?? 0})`;
                     if (tabEm) tabEm.textContent = `📧 User Email (${(data.tutorial_emails || []).length})`;
+                    if (tabWv) tabWv.textContent = `👁 Web Views (${data.total_web_views ?? 0})`;
+
+                    const stWvTotal = document.getElementById('statTotalWebViews');
+                    const stWvToday = document.getElementById('statTodayWebViews');
+                    if (stWvTotal) stWvTotal.textContent = data.total_web_views ?? 0;
+                    if (stWvToday) stWvToday.textContent = data.today_web_views ?? 0;
+
+                    const wvBody = document.getElementById('adminWebViewsBody');
+                    if (wvBody && Array.isArray(data.web_views_by_path)) {
+                        wvBody.innerHTML = data.web_views_by_path.length
+                            ? data.web_views_by_path.map(wv => `<tr><td><code class="pass-box">${esc(wv.path)}</code></td><td><b>${esc(wv.views)}</b></td></tr>`).join('')
+                            : '<tr><td colspan="2" style="text-align:center; padding:22px; color:var(--text-muted);">Belum ada data web views.</td></tr>';
+                    }
 
                     const stockSummary = document.getElementById('adminStockSummaryList');
                     if (stockSummary && data.variants && data.stocks) {
@@ -3503,6 +3606,9 @@ def admin_panel():
         total_users=total_users,
         total_orders=total_orders,
         total_revenue=total_revenue,
+        total_web_views=total_web_views,
+        today_web_views=today_web_views,
+        web_views_by_path=web_views_by_path,
         variants=variants,
         variants_json=variants_json
     )
