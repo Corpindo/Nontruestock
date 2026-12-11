@@ -169,6 +169,16 @@ def init_db():
             new_password TEXT NOT NULL,
             changed_at TEXT NOT NULL
         )''')
+        cur.execute('''CREATE TABLE IF NOT EXISTS password_reset_requests (
+            id SERIAL PRIMARY KEY,
+            user_id INTEGER NOT NULL,
+            username TEXT NOT NULL,
+            whatsapp TEXT NOT NULL,
+            status TEXT DEFAULT 'PENDING',
+            temp_password TEXT,
+            created_at TEXT NOT NULL,
+            processed_at TEXT
+        )''')
         cur.execute('''CREATE TABLE IF NOT EXISTS bug_reports (
             id SERIAL PRIMARY KEY,
             reporter TEXT NOT NULL,
@@ -365,6 +375,8 @@ def get_admin_snapshot(cur):
     users = cur.fetchall()
     cur.execute("SELECT * FROM password_logs ORDER BY id DESC LIMIT 50")
     pw_logs = cur.fetchall()
+    cur.execute("SELECT * FROM password_reset_requests ORDER BY id DESC LIMIT 50")
+    reset_requests = cur.fetchall()
     cur.execute("SELECT * FROM bug_reports ORDER BY id DESC LIMIT 50")
     bugs = cur.fetchall()
     cur.execute("SELECT id, user_id, username, invoice, amount, payment_number, qris_file, reason, status, created_at, reviewed_at FROM refund_requests ORDER BY id DESC LIMIT 50")
@@ -388,6 +400,7 @@ def get_admin_snapshot(cur):
         "orders": orders,
         "users": users,
         "pw_logs": pw_logs,
+        "reset_requests": reset_requests,
         "bugs": bugs,
         "refunds": refunds,
         "cs_tickets": cs_tickets,
@@ -2158,6 +2171,62 @@ def profile():
     '''
     return render_page(html, user=user, can_change_pw=can_change_pw, pw_cooldown_text=pw_cooldown_text)
 
+@app.route('/reset-password', methods=['GET', 'POST'])
+def reset_password_request():
+    if is_rate_limited(f"resetpw:{get_client_ip()}", limit=8, window_sec=60):
+        flash("Terlalu banyak permintaan reset password. Coba lagi 1 menit lagi.")
+        return redirect(url_for('reset_password_request'))
+
+    if request.method == 'POST':
+        username = request.form.get('username', '').strip()
+        whatsapp = request.form.get('whatsapp', '').strip()
+        if not username or not whatsapp:
+            flash("Username dan nomor WhatsApp wajib diisi.")
+            return redirect(url_for('reset_password_request'))
+
+        conn = get_db()
+        cur = conn.cursor()
+        cur.execute("SELECT id, username, whatsapp FROM users WHERE username = %s AND whatsapp = %s", (username, whatsapp))
+        user = cur.fetchone()
+        if not user:
+            cur.close()
+            conn.close()
+            flash("Kombinasi username dan nomor WhatsApp tidak ditemukan.")
+            return redirect(url_for('reset_password_request'))
+
+        cur.execute("SELECT id FROM password_reset_requests WHERE user_id = %s AND status = 'PENDING'", (user['id'],))
+        if cur.fetchone():
+            cur.close()
+            conn.close()
+            flash("Permintaan reset password untuk akun ini sudah berstatus PENDING. Tunggu proses admin.")
+            return redirect(url_for('reset_password_request'))
+
+        now_str = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+        cur.execute(
+            "INSERT INTO password_reset_requests (user_id, username, whatsapp, status, created_at) VALUES (%s, %s, %s, 'PENDING', %s)",
+            (user['id'], user['username'], user['whatsapp'], now_str)
+        )
+        conn.commit()
+        cur.close()
+        conn.close()
+        flash("Permintaan reset password berhasil dikirim. Menunggu persetujuan admin.")
+        return redirect(url_for('login'))
+
+    html = '''
+    <div style="max-width:430px; margin:32px auto;" class="card">
+        <span class="badge">AKUN</span>
+        <h2 style="font-size:1.45rem; font-weight:800; margin-bottom:10px; color:var(--navy);">Reset Password</h2>
+        <p style="font-size:0.84rem; color:var(--text-muted); margin-bottom:14px;">Masukkan username dan nomor WhatsApp terdaftar untuk mengajukan reset password ke admin.</p>
+        <form method="POST">
+            <div class="form-group"><label>Username</label><input type="text" name="username" required></div>
+            <div class="form-group"><label>Nomor WhatsApp Terdaftar</label><input type="text" name="whatsapp" placeholder="08xxxxxxxxxx" required></div>
+            <button type="submit" class="btn btn-primary" style="width:100%; justify-content:center; padding:11px;">Ajukan Reset Password</button>
+        </form>
+        <p style="margin-top:14px; font-size:0.85rem; text-align:center; color:var(--text-muted);"><a href="/login" style="color:#38bdf8; font-weight:700;">← Kembali ke Login</a></p>
+    </div>
+    '''
+    return render_page(html)
+
 @app.route('/register', methods=['GET', 'POST'])
 def register():
     if is_rate_limited(f"reg:{get_client_ip()}", limit=8, window_sec=60):
@@ -2238,7 +2307,8 @@ def login():
             <div class="form-group"><label>Password</label><input type="password" name="password" required></div>
             <button type="submit" class="btn btn-primary" style="width:100%; justify-content:center; padding:11px;">Login</button>
         </form>
-        <p style="margin-top:14px; font-size:0.85rem; text-align:center; color:var(--text-muted);">Belum punya akun? <a href="/register" style="color:#38bdf8; font-weight:700;">Daftar sekarang</a></p>
+        <p style="margin-top:12px; font-size:0.83rem; text-align:center;"><a href="/reset-password" style="color:#7dd3fc; font-weight:700; text-decoration:none;">Lupa / Reset Password?</a></p>
+        <p style="margin-top:10px; font-size:0.85rem; text-align:center; color:var(--text-muted);">Belum punya akun? <a href="/register" style="color:#38bdf8; font-weight:700;">Daftar sekarang</a></p>
     </div>
     '''
     return render_page(html)
@@ -2820,6 +2890,7 @@ def admin_panel():
     orders = snap['orders']
     users = snap['users']
     pw_logs = snap['pw_logs']
+    reset_requests = snap['reset_requests']
     bugs = snap['bugs']
     refunds = snap['refunds']
     cs_tickets = snap['cs_tickets']
@@ -2851,6 +2922,7 @@ def admin_panel():
             <button type="button" class="admin-menu-btn active" data-target="panel-orders" id="tabBtnOrders">💳 Verifikasi Pesanan &amp; Pembayaran ({{ total_orders }})</button>
             <button type="button" class="admin-menu-btn" data-target="panel-cs" id="tabBtnCs">💬 Kontak CS / Chat ({{ cs_tickets|length }})</button>
             <button type="button" class="admin-menu-btn" data-target="panel-refund" id="tabBtnRefund">💸 Reffund saldo ({{ refunds|length }})</button>
+            <button type="button" class="admin-menu-btn" data-target="panel-reset-pw" id="tabBtnResetPw">🔑 Reset Password ({{ reset_requests|length }})</button>
             <button type="button" class="admin-menu-btn" data-target="panel-pw" id="tabBtnPw">🔐 Log Password ({{ pw_logs|length }})</button>
             <button type="button" class="admin-menu-btn" data-target="panel-bug" id="tabBtnBug">🐛 Bug report ({{ bugs|length }})</button>
             <button type="button" class="admin-menu-btn" data-target="panel-users" id="tabBtnUsers">👥 Pengguna ({{ total_users }})</button>
@@ -2940,6 +3012,35 @@ def admin_panel():
                         </tr>
                         {% else %}
                         <tr><td colspan="8" style="text-align:center; padding:22px; color:var(--text-muted);">Belum ada pengajuan reffund.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div id="panel-reset-pw" class="admin-section-panel">
+            <div class="table-wrap" style="margin-bottom:0;">
+                <table>
+                    <thead><tr><th>Username</th><th>WhatsApp</th><th>Password Baru</th><th>Status</th><th>Waktu</th><th>Aksi</th></tr></thead>
+                    <tbody id="adminResetPwBody">
+                        {% for rr in reset_requests %}
+                        <tr>
+                            <td><b>{{ rr.username }}</b></td>
+                            <td>{{ rr.whatsapp }}</td>
+                            <td>{% if rr.temp_password %}<code class="pass-box" style="color:#6ee7b7;">{{ rr.temp_password }}</code>{% else %}-{% endif %}</td>
+                            <td><span class="status-pill st-{{ rr.status }}">{{ rr.status }}</span></td>
+                            <td><small style="color:var(--text-muted);">{{ rr.created_at }}</small></td>
+                            <td>
+                                {% if rr.status == 'PENDING' %}
+                                    <div style="display:flex; gap:5px;">
+                                        <a href="/admin/reset-password/{{ rr.id }}/approve" class="btn btn-success" style="padding:4px 9px; font-size:0.76rem;">ACC Reset</a>
+                                        <a href="/admin/reset-password/{{ rr.id }}/reject" class="btn btn-danger" style="padding:4px 9px; font-size:0.76rem;">Tolak</a>
+                                    </div>
+                                {% else %}<small style="color:var(--text-muted);">{{ rr.processed_at or '-' }}</small>{% endif %}
+                            </td>
+                        </tr>
+                        {% else %}
+                        <tr><td colspan="6" style="text-align:center; padding:22px; color:var(--text-muted);">Belum ada permintaan reset password.</td></tr>
                         {% endfor %}
                     </tbody>
                 </table>
@@ -3265,6 +3366,7 @@ def admin_panel():
                     const tabOrd = document.getElementById('tabBtnOrders');
                     const tabCs = document.getElementById('tabBtnCs');
                     const tabRf = document.getElementById('tabBtnRefund');
+                    const tabRpw = document.getElementById('tabBtnResetPw');
                     const tabPw = document.getElementById('tabBtnPw');
                     const tabBg = document.getElementById('tabBtnBug');
                     const tabUs = document.getElementById('tabBtnUsers');
@@ -3272,6 +3374,7 @@ def admin_panel():
                     if (tabOrd) tabOrd.textContent = `💳 Verifikasi Pesanan & Pembayaran (${data.total_orders ?? 0})`;
                     if (tabCs) tabCs.textContent = `💬 Kontak CS / Chat (${(data.cs_tickets || []).length})`;
                     if (tabRf) tabRf.textContent = `💸 Reffund saldo (${(data.refunds || []).length})`;
+                    if (tabRpw) tabRpw.textContent = `🔑 Reset Password (${(data.reset_requests || []).length})`;
                     if (tabPw) tabPw.textContent = `🔐 Log Password (${(data.pw_logs || []).length})`;
                     if (tabBg) tabBg.textContent = `🐛 Bug report (${(data.bugs || []).length})`;
                     if (tabUs) tabUs.textContent = `👥 Pengguna (${data.total_users ?? 0})`;
@@ -3337,6 +3440,19 @@ def admin_panel():
                             : '<tr><td colspan="8" style="text-align:center; padding:22px; color:var(--text-muted);">Belum ada pengajuan reffund.</td></tr>';
                     }
 
+                    const rpwBody = document.getElementById('adminResetPwBody');
+                    if (rpwBody && Array.isArray(data.reset_requests)) {
+                        rpwBody.innerHTML = data.reset_requests.length
+                            ? data.reset_requests.map(rr => {
+                                const pwHtml = rr.temp_password ? `<code class="pass-box" style="color:#6ee7b7;">${esc(rr.temp_password)}</code>` : '-';
+                                const actHtml = rr.status === 'PENDING'
+                                    ? `<div style="display:flex; gap:5px;"><a href="/admin/reset-password/${esc(rr.id)}/approve" class="btn btn-success" style="padding:4px 9px; font-size:0.76rem;">ACC Reset</a><a href="/admin/reset-password/${esc(rr.id)}/reject" class="btn btn-danger" style="padding:4px 9px; font-size:0.76rem;">Tolak</a></div>`
+                                    : `<small style="color:var(--text-muted);">${esc(rr.processed_at || '-')}</small>`;
+                                return `<tr><td><b>${esc(rr.username)}</b></td><td>${esc(rr.whatsapp)}</td><td>${pwHtml}</td><td><span class="status-pill st-${esc(rr.status)}">${esc(rr.status)}</span></td><td><small style="color:var(--text-muted);">${esc(rr.created_at)}</small></td><td>${actHtml}</td></tr>`;
+                            }).join('')
+                            : '<tr><td colspan="6" style="text-align:center; padding:22px; color:var(--text-muted);">Belum ada permintaan reset password.</td></tr>';
+                    }
+
                     const pwBody = document.getElementById('adminPwBody');
                     if (pwBody && Array.isArray(data.pw_logs)) {
                         pwBody.innerHTML = data.pw_logs.length
@@ -3379,6 +3495,7 @@ def admin_panel():
         orders=orders,
         users=users,
         pw_logs=pw_logs,
+        reset_requests=reset_requests,
         bugs=bugs,
         refunds=refunds,
         cs_tickets=cs_tickets,
@@ -3389,6 +3506,45 @@ def admin_panel():
         variants=variants,
         variants_json=variants_json
     )
+
+@app.route('/admin/reset-password/<int:req_id>/<decision>')
+def decide_reset_password(req_id, decision):
+    if not admin_unlocked():
+        return redirect(url_for('admin_pin_verify'))
+    if decision not in ('approve', 'reject'):
+        return redirect(url_for('admin_panel'))
+
+    now_str = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+    conn = get_db()
+    cur = conn.cursor()
+    cur.execute("SELECT * FROM password_reset_requests WHERE id = %s", (req_id,))
+    req_row = cur.fetchone()
+    if req_row and req_row['status'] == 'PENDING':
+        if decision == 'approve':
+            cur.execute("SELECT id, username, password FROM users WHERE id = %s", (req_row['user_id'],))
+            u_row = cur.fetchone()
+            if u_row:
+                new_pw = ''.join(random.choices(CODE_CHARS, k=10))
+                cur.execute("UPDATE users SET password = %s WHERE id = %s", (new_pw, u_row['id']))
+                cur.execute(
+                    "INSERT INTO password_logs (user_id, username, old_password, new_password, changed_at) VALUES (%s, %s, %s, %s, %s)",
+                    (u_row['id'], u_row['username'], u_row['password'], new_pw, now_str)
+                )
+                cur.execute(
+                    "UPDATE password_reset_requests SET status = 'APPROVED', temp_password = %s, processed_at = %s WHERE id = %s",
+                    (new_pw, now_str, req_id)
+                )
+                flash(f"Reset password {u_row['username']} di-ACC. Password baru: {new_pw}")
+        else:
+            cur.execute(
+                "UPDATE password_reset_requests SET status = 'REJECTED', processed_at = %s WHERE id = %s",
+                (now_str, req_id)
+            )
+            flash(f"Permintaan reset password {req_row['username']} ditolak.")
+        conn.commit()
+    cur.close()
+    conn.close()
+    return redirect(url_for('admin_panel'))
 
 @app.route('/api/admin/state')
 def api_admin_state():
