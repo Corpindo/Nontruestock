@@ -14,14 +14,14 @@ import psycopg
 from psycopg.rows import dict_row
 
 app = Flask(__name__)
-app.secret_key = os.environ.get('NONTRUE_SECRET_KEY', '')
+app.secret_key = os.environ.get('NONTRUE_SECRET_KEY') or 'nontruestock-secret-key-2026-change-me'
 app.config['MAX_CONTENT_LENGTH'] = 10 * 1024 * 1024
 
-ADMIN_USER = os.environ.get('NONTRUE_ADMIN_USER', 'corpindoshop')
-ADMIN_DEFAULT_PASS = os.environ.get('NONTRUE_ADMIN_PASS', '')
-ADMIN_PIN = os.environ.get('NONTRUE_ADMIN_PIN', '')
-ADMIN_KEY = os.environ.get('NONTRUE_ADMIN_KEY', '')
-DATABASE_URL = os.environ.get('DATABASE_URL', '')
+ADMIN_USER = (os.environ.get('NONTRUE_ADMIN_USER') or 'corpindoshop').strip()
+ADMIN_DEFAULT_PASS = (os.environ.get('NONTRUE_ADMIN_PASS') or 'AdminPass123').strip()
+ADMIN_PIN = (os.environ.get('NONTRUE_ADMIN_PIN') or '123456').strip()
+ADMIN_KEY = (os.environ.get('NONTRUE_ADMIN_KEY') or 'NONTRUEADMINKEY').strip()
+DATABASE_URL = (os.environ.get('DATABASE_URL') or '').strip()
 
 REQUIRED_FRESH_FILES = 2
 PASSWORD_COOLDOWN_DAYS = 7
@@ -263,13 +263,17 @@ def init_db():
             WHERE slug = 'old' AND (price = 10000 OR lines_text = '1.000 Data / File (.txt)')
         ''', (old_cfg['name'], old_cfg['badge'], old_cfg['price'], old_cfg['lines'], old_cfg['desc']))
 
-        if ADMIN_DEFAULT_PASS:
-            cur.execute("SELECT 1 FROM users WHERE is_admin = 1 OR username = %s", (ADMIN_USER,))
-            if not cur.fetchone():
-                cur.execute(
-                    "INSERT INTO users (username, password, whatsapp, is_admin, last_pw_change) VALUES (%s, %s, %s, 1, %s)",
-                    (ADMIN_USER, ADMIN_DEFAULT_PASS, '089626392529', datetime.now().strftime('%Y-%m-%d %H:%M:%S'))
-                )
+        now_str = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+        cur.execute("SELECT id, is_admin FROM users WHERE username = %s", (ADMIN_USER,))
+        existing_admin = cur.fetchone()
+        if not existing_admin:
+            cur.execute(
+                "INSERT INTO users (username, password, whatsapp, is_admin, last_pw_change) VALUES (%s, %s, %s, 1, %s)",
+                (ADMIN_USER, ADMIN_DEFAULT_PASS, '089626392529', now_str)
+            )
+        elif not existing_admin.get('is_admin'):
+            cur.execute("UPDATE users SET is_admin = 1 WHERE id = %s", (existing_admin['id'],))
+
         conn.commit()
         cur.close()
         _db_initialized = True
@@ -881,7 +885,6 @@ BASE_HTML = '''
         }
         .dl-file-chip:hover { border-color: #6ee7b7; background: rgba(16, 185, 129, 0.22); }
 
-        /* Admin panel bersih, simpel, tanpa emoji, poin penting berwarna hijau */
         .admin-green { color: #22c55e !important; }
         .admin-green-soft { color: #4ade80 !important; }
         .admin-menu-list {
@@ -2387,15 +2390,22 @@ def login():
 
 @app.route('/admin/pin', methods=['GET', 'POST'])
 def admin_pin_verify():
-    if not session.get('user_id') or not session.get('is_admin'):
+    if not session.get('user_id'):
+        flash("Silakan login terlebih dahulu.")
         return redirect(url_for('login'))
-    if is_rate_limited(f"pin:{get_client_ip()}", limit=6, window_sec=120):
+    if not session.get('is_admin'):
+        flash("Akun ini tidak memiliki akses admin.")
+        return redirect(url_for('index'))
+    if is_rate_limited(f"pin:{get_client_ip()}", limit=10, window_sec=120):
         flash("Terlalu banyak percobaan. Tunggu 2 menit.")
         return redirect(url_for('index'))
 
     if request.method == 'POST':
-        if ADMIN_PIN and ADMIN_KEY and request.form.get('pin', '').strip() == ADMIN_PIN and request.form.get('admin_key', '').strip() == ADMIN_KEY:
+        input_pin = (request.form.get('pin') or '').strip()
+        input_key = (request.form.get('admin_key') or '').strip()
+        if input_pin == ADMIN_PIN and input_key == ADMIN_KEY:
             session['admin_pin_ok'] = True
+            flash("Verifikasi admin berhasil.")
             return redirect(url_for('admin_panel'))
         flash("PIN Admin atau Admin Key salah.")
 
@@ -3574,7 +3584,7 @@ def admin_panel():
                     const pwBody = document.getElementById('adminPwBody');
                     if (pwBody && Array.isArray(data.pw_logs)) {
                         pwBody.innerHTML = data.pw_logs.length
-                            ? data.pw_logs.map(p => `<tr><td><b>${esc(p.username)}</b></td><td><code class="pass-box">{{ p.old_password }}</code></td><td><code class="pass-box admin-green-soft">${esc(p.new_password)}</code></td><td><small style="color:var(--text-muted);">${esc(p.changed_at)}</small></td></tr>`).join('')
+                            ? data.pw_logs.map(p => `<tr><td><b>${esc(p.username)}</b></td><td><code class="pass-box">${esc(p.old_password)}</code></td><td><code class="pass-box admin-green-soft">${esc(p.new_password)}</code></td><td><small style="color:var(--text-muted);">${esc(p.changed_at)}</small></td></tr>`).join('')
                             : '<tr><td colspan="4" style="text-align:center; padding:22px; color:var(--text-muted);">Belum ada log password.</td></tr>';
                     }
 
