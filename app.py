@@ -2598,7 +2598,7 @@ def order_detail(invoice):
                 <div class="approved-notif-sub">Setiap file yang kamu pesan ({{ order.qty }} file) tersedia sebagai file <b>.txt</b> terpisah untuk invoice <b>{{ order.invoice }}</b>.</div>
                 <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px;" class="no-print">
                     {% for df in delivery_files %}
-                        <a href="/download/{{ order.invoice }}?file_index={{ df.index }}" class="dl-file-chip">⬇ {{ df.filename }}</a>
+                        <a href="/download/{{ order.invoice }}?file_index={{ df.index }}" class="dl-file-chip">⬇ Download TXT</a>
                     {% endfor %}
                 </div>
                 <div style="display:flex; gap:10px; flex-wrap:wrap;" class="no-print">
@@ -2712,7 +2712,7 @@ def order_detail(invoice):
                     : [{ index: 1, filename: data.delivery_txt || (invoiceCode + '.txt') }];
                 const chipsHtml = files.map(f => {
                     const url = `/download/${encodeURIComponent(invoiceCode)}?file_index=${encodeURIComponent(f.index)}`;
-                    return `<a href="${url}" class="dl-file-chip">⬇ ${esc(f.filename)}</a>`;
+                    return `<a href="${url}" class="dl-file-chip">⬇ Download TXT</a>`;
                 }).join('');
                 const zipHtml = files.length > 1
                     ? `<a href="/download-all/${encodeURIComponent(invoiceCode)}" class="btn btn-success">📦 Download Semua (.ZIP)</a>`
