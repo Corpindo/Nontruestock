@@ -1440,40 +1440,38 @@ def index():
         }
         .home-redesign .stock-accordion-heading {
             display:flex; align-items:center; justify-content:space-between; gap:12px;
-            padding:17px 19px; border-bottom:1px solid rgba(56,189,248,.18);
+            padding:17px 19px 13px;
         }
         .home-redesign .stock-accordion-heading h2 { margin:0; font-size:1.12rem; font-weight:850; }
         .home-redesign .stock-accordion-heading p { margin:4px 0 0; color:#9fb8d7; font-size:.82rem; }
-        .home-redesign .stock-accordion details { border-bottom:1px solid rgba(56,189,248,.14); }
-        .home-redesign .stock-accordion details:last-child { border-bottom:0; }
-        .home-redesign .stock-accordion summary {
-            display:flex; align-items:center; justify-content:space-between; gap:12px;
-            padding:16px 19px; cursor:pointer; list-style:none; user-select:none;
-            color:#eaf4ff; font-weight:800; transition:background .18s ease;
+        .home-redesign .stock-tabs {
+            display:flex; gap:8px; padding:0 16px 13px; overflow-x:auto;
+            scrollbar-width:thin; scrollbar-color:#2876b8 transparent;
+            border-bottom:1px solid rgba(56,189,248,.18);
         }
-        .home-redesign .stock-accordion summary::-webkit-details-marker { display:none; }
-        .home-redesign .stock-accordion summary:hover,
-        .home-redesign .stock-accordion details[open] > summary { background:rgba(30,105,190,.16); }
-        .home-redesign .stock-tab-title { display:flex; align-items:center; gap:11px; min-width:0; }
-        .home-redesign .stock-tab-icon {
-            display:grid; place-items:center; flex:0 0 34px; width:34px; height:34px;
-            border-radius:10px; color:#5bd2ff; background:rgba(14,165,233,.13);
-            border:1px solid rgba(56,189,248,.2); font-size:.95rem;
+        .home-redesign .stock-tab {
+            flex:1 0 auto; min-width:125px; max-width:230px; border:1px solid rgba(56,189,248,.22);
+            border-radius:11px; padding:11px 14px; color:#c9d9ee; background:rgba(9,25,51,.8);
+            text-align:left; cursor:pointer; font:inherit; transition:all .18s ease;
         }
-        .home-redesign .stock-tab-name { overflow-wrap:anywhere; }
-        .home-redesign .stock-tab-meta { display:flex; align-items:center; gap:9px; flex:0 0 auto; color:#9fb8d7; font-size:.78rem; }
-        .home-redesign .stock-tab-chevron { color:#55c8ff; font-size:1.1rem; transition:transform .18s ease; }
-        .home-redesign .stock-accordion details[open] .stock-tab-chevron { transform:rotate(180deg); }
-        .home-redesign .stock-accordion-content { padding:5px 19px 20px; }
-        .home-redesign .stock-accordion-content .product-card {
+        .home-redesign .stock-tab:hover { background:rgba(30,105,190,.2); }
+        .home-redesign .stock-tab[aria-selected="true"] {
+            color:#fff; border-color:#38bdf8; background:linear-gradient(135deg,#14518a,#0c376b);
+            box-shadow:inset 0 -2px 0 #38bdf8,0 4px 14px rgba(14,165,233,.13);
+        }
+        .home-redesign .stock-tab-name { display:block; font-size:.88rem; font-weight:850; }
+        .home-redesign .stock-tab-count { display:block; margin-top:4px; color:#9fc8e9; font-size:.75rem; }
+        .home-redesign .stock-panel { padding:17px 19px 20px; }
+        .home-redesign .stock-panel[hidden] { display:none !important; }
+        .home-redesign .stock-panel .product-card {
             display:flex; flex-direction:column; justify-content:space-between; gap:18px;
-            min-width:0; padding:8px 0 0; border:0; background:transparent; border-radius:0; box-shadow:none;
+            min-width:0; padding:0; border:0; background:transparent; border-radius:0; box-shadow:none;
         }
-        .home-redesign .stock-accordion-content .product-card h2 { margin-top:10px; }
-        .home-redesign .stock-accordion-content .product-card .price-tag { margin-top:14px; }
-        .home-redesign .stock-accordion-content .product-card .stock-box { margin-top:12px; }
-        .home-redesign .stock-accordion-content .product-card form { margin-top:18px; }
-        .home-redesign .stock-accordion-content .product-card .form-group { margin-bottom:12px; }
+        .home-redesign .stock-panel .product-card h2 { margin-top:10px; }
+        .home-redesign .stock-panel .product-card .price-tag { margin-top:14px; }
+        .home-redesign .stock-panel .product-card .stock-box { margin-top:12px; }
+        .home-redesign .stock-panel .product-card form { margin-top:18px; }
+        .home-redesign .stock-panel .product-card .form-group { margin-bottom:12px; }
         .home-redesign .info-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; }
         .home-redesign .info-card { min-width:0; }
         .home-redesign .info-list { padding-left:19px; }
@@ -1483,10 +1481,10 @@ def index():
             .home-redesign .hero { padding:21px 18px; border-radius:17px; }
             .home-redesign .hero-boxes-3 { grid-template-columns:1fr; gap:10px; margin-top:16px; }
             .home-redesign .dupe-box { padding:14px 15px; }
-            .home-redesign .stock-accordion-heading { padding:15px; }
-            .home-redesign .stock-accordion summary { padding:14px 15px; }
-            .home-redesign .stock-tab-meta { font-size:.72rem; }
-            .home-redesign .stock-accordion-content { padding:4px 15px 17px; }
+            .home-redesign .stock-accordion-heading { padding:15px 15px 12px; }
+            .home-redesign .stock-tabs { padding:0 12px 12px; gap:7px; }
+            .home-redesign .stock-tab { min-width:118px; max-width:170px; padding:10px 12px; }
+            .home-redesign .stock-panel { padding:15px; }
             .home-redesign .info-grid { grid-template-columns:1fr; gap:12px; }
             .home-redesign .hero-steps { display:grid; grid-template-columns:1fr; }
             .home-redesign .step-pill { width:100%; }
@@ -1537,58 +1535,107 @@ def index():
             </div>
         </section>
 
-        <section class="stock-accordion" aria-label="Daftar stok produk">
+        <section class="stock-accordion" aria-label="Daftar stok produk" data-stock-tabs>
             <div class="stock-accordion-heading">
                 <div>
                     <h2>Stok Produk</h2>
-                    <p>Pilih judul untuk melihat detail dan stok yang tersedia.</p>
+                    <p>Pilih kategori untuk melihat detail dan stok yang tersedia.</p>
                 </div>
                 <span class="badge">{{ variants|length }} Kategori</span>
             </div>
-            {% for key, item in variants.items() %}
-            <details>
-                <summary>
-                    <span class="stock-tab-title">
-                        <span class="stock-tab-icon">▦</span>
-                        <span class="stock-tab-name">{{ item.name }}</span>
-                    </span>
-                    <span class="stock-tab-meta">
-                        <span>{{ stocks[key] }} File</span>
-                        <span class="stock-tab-chevron">⌄</span>
-                    </span>
-                </summary>
-                <div class="stock-accordion-content">
-                    <div class="product-card">
-                        <div>
-                            <span class="badge">{{ item.badge }}</span>
-                            <h2 style="font-size:1.28rem; font-weight:800; color:var(--navy);">{{ item.name }}</h2>
-                            <p style="font-size:0.87rem; color:var(--text-muted); margin-top:6px;">{{ item.desc }}</p>
-                            <div class="price-tag">{{ item.price | rp }}</div>
-                            <div style="font-size:0.8rem; font-weight:700; color:var(--cyan);">{{ item.lines }}</div>
-                            <div class="stock-box">
-                                <span>Stok Tersedia:</span>
-                                <span class="stock-num">{{ stocks[key] }} File</span>
-                            </div>
-                        </div>
 
-                        <form action="/checkout" method="POST">
-                            <input type="hidden" name="variant" value="{{ key }}">
-                            <div class="form-group">
-                                <label>Jumlah Beli (File .txt)</label>
-                                <input type="number" name="qty" min="1" max="{{ stocks[key] if stocks[key] > 0 else 1 }}" value="1" required {% if stocks[key] == 0 %}disabled{% endif %}>
-                            </div>
-                            {% if stocks[key] > 0 %}
-                                <button type="submit" class="btn btn-primary" style="width:100%; justify-content:center; padding:12px;">Beli Sekarang →</button>
-                            {% else %}
-                                <button type="button" class="btn" style="width:100%; justify-content:center; background:rgba(15, 23, 42, 0.7); color:#94a3b8; cursor:not-allowed;" disabled>Stok Habis</button>
-                            {% endif %}
-                        </form>
+            <div class="stock-tabs" role="tablist" aria-label="Kategori stok">
+                {% for key, item in variants.items() %}
+                <button
+                    type="button"
+                    class="stock-tab"
+                    id="stock-tab-{{ loop.index0 }}"
+                    role="tab"
+                    aria-controls="stock-panel-{{ loop.index0 }}"
+                    aria-selected="{{ 'true' if loop.first else 'false' }}"
+                    tabindex="{{ '0' if loop.first else '-1' }}"
+                    data-stock-tab="{{ loop.index0 }}">
+                    <span class="stock-tab-name">{{ item.name }}</span>
+                    <span class="stock-tab-count">{{ stocks[key] }} File</span>
+                </button>
+                {% endfor %}
+            </div>
+
+            {% for key, item in variants.items() %}
+            <div
+                class="stock-panel"
+                id="stock-panel-{{ loop.index0 }}"
+                role="tabpanel"
+                aria-labelledby="stock-tab-{{ loop.index0 }}"
+                data-stock-panel="{{ loop.index0 }}"
+                {% if not loop.first %}hidden{% endif %}>
+                <div class="product-card">
+                    <div>
+                        <span class="badge">{{ item.badge }}</span>
+                        <h2 style="font-size:1.28rem; font-weight:800; color:var(--navy);">{{ item.name }}</h2>
+                        <p style="font-size:0.87rem; color:var(--text-muted); margin-top:6px;">{{ item.desc }}</p>
+                        <div class="price-tag">{{ item.price | rp }}</div>
+                        <div style="font-size:0.8rem; font-weight:700; color:var(--cyan);">{{ item.lines }}</div>
+                        <div class="stock-box">
+                            <span>Stok Tersedia:</span>
+                            <span class="stock-num">{{ stocks[key] }} File</span>
+                        </div>
                     </div>
+
+                    <form action="/checkout" method="POST">
+                        <input type="hidden" name="variant" value="{{ key }}">
+                        <div class="form-group">
+                            <label>Jumlah Beli (File .txt)</label>
+                            <input type="number" name="qty" min="1" max="{{ stocks[key] if stocks[key] > 0 else 1 }}" value="1" required {% if stocks[key] == 0 %}disabled{% endif %}>
+                        </div>
+                        {% if stocks[key] > 0 %}
+                            <button type="submit" class="btn btn-primary" style="width:100%; justify-content:center; padding:12px;">Beli Sekarang →</button>
+                        {% else %}
+                            <button type="button" class="btn" style="width:100%; justify-content:center; background:rgba(15, 23, 42, 0.7); color:#94a3b8; cursor:not-allowed;" disabled>Stok Habis</button>
+                        {% endif %}
+                    </form>
                 </div>
-            </details>
+            </div>
             {% endfor %}
         </section>
 
+        <script>
+        (function () {
+            const roots = document.querySelectorAll('[data-stock-tabs]');
+            roots.forEach(function (root) {
+                const tabs = Array.from(root.querySelectorAll('[data-stock-tab]'));
+                const panels = Array.from(root.querySelectorAll('[data-stock-panel]'));
+
+                function activate(index, moveFocus) {
+                    tabs.forEach(function (tab, i) {
+                        const selected = i === index;
+                        tab.setAttribute('aria-selected', selected ? 'true' : 'false');
+                        tab.tabIndex = selected ? 0 : -1;
+                    });
+                    panels.forEach(function (panel, i) {
+                        panel.hidden = i !== index;
+                    });
+                    if (moveFocus && tabs[index]) tabs[index].focus();
+                }
+
+                tabs.forEach(function (tab, index) {
+                    tab.addEventListener('click', function () { activate(index, false); });
+                    tab.addEventListener('keydown', function (event) {
+                        let next = index;
+                        if (event.key === 'ArrowRight') next = (index + 1) % tabs.length;
+                        else if (event.key === 'ArrowLeft') next = (index - 1 + tabs.length) % tabs.length;
+                        else if (event.key === 'Home') next = 0;
+                        else if (event.key === 'End') next = tabs.length - 1;
+                        else return;
+                        event.preventDefault();
+                        activate(next, true);
+                    });
+                });
+
+                if (tabs.length) activate(0, false);
+            });
+        })();
+        </script>
         <section class="info-grid">
             <div class="card info-card" style="justify-content:flex-start;">
                 <span class="badge">PANDUAN SINGKAT</span>
