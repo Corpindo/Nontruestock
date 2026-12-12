@@ -223,6 +223,18 @@ def init_db():
             created_at TEXT NOT NULL,
             replied_at TEXT
         )''')
+        cur.execute('''CREATE TABLE IF NOT EXISTS support_messages (
+            id SERIAL PRIMARY KEY,
+            user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            sender_role TEXT NOT NULL CHECK (sender_role IN ('ADMIN', 'USER')),
+            body TEXT DEFAULT '',
+            file_name TEXT,
+            file_data BYTEA,
+            file_mime TEXT,
+            created_at TEXT NOT NULL,
+            read_at TEXT
+        )''')
+        cur.execute("CREATE INDEX IF NOT EXISTS idx_support_messages_user_id ON support_messages(user_id, id DESC)")
         cur.execute('''CREATE TABLE IF NOT EXISTS tutorial_methods (
             id SERIAL PRIMARY KEY,
             title TEXT NOT NULL,
@@ -1171,6 +1183,7 @@ BASE_HTML = '''
                         <a href="/dashboard" class="menu-item">Pesanan Saya</a>
                     {% endif %}
                     <a href="/cs-chat" class="menu-item accent">Kontak CS / Chat</a>
+                    {% if session.get('user_id') %}<a href="/messages" class="menu-item">📨 Pesan Admin</a>{% endif %}
                     <a href="/refund" class="menu-item">Reffund saldo</a>
                     <a href="/bug-report" class="menu-item">Bug report</a>
                     {% if session.get('user_id') %}
@@ -1283,14 +1296,17 @@ BASE_HTML = '''
                     const nType = (item.notif_type || 'APPROVED').toUpperCase();
                     const isCancelled = nType === 'CANCELLED';
                     const isCs = nType === 'CS_REPLY';
+                    const isAdminMessage = nType === 'ADMIN_MESSAGE';
                     let title = '✅ Approved — File TXT Siap Di Unduh';
                     let cls = '';
                     if (isCancelled) { title = '❌ Pesanan Dibatalkan / Ditolak'; cls = 'cancelled'; }
                     else if (isCs) { title = '💬 Balasan CS / Admin'; cls = 'cs-reply'; }
+                    else if (isAdminMessage) { title = '📨 Pesan Baru dari Admin'; cls = 'cs-reply'; }
                     const dlHtml = (!isCancelled && !isCs && item.download_url)
                         ? `<a href="${escapeHtml(item.download_url)}" class="notif-dl-link">⬇ Download TXT</a>`
                         : '';
-                    return `<div class="notif-card-item ${cls}"><div class="notif-card-title">${title}</div><div class="notif-card-msg">${escapeHtml(item.message)}</div><div class="notif-card-meta"><span>${escapeHtml(item.created_at)}</span>${dlHtml}</div></div>`;
+                    const msgLink = isAdminMessage ? '<div style="margin-top:6px;"><a class="notif-dl-link" href="/messages">Buka Pesan Admin</a></div>' : '';
+                    return `<div class="notif-card-item ${cls}"><div class="notif-card-title">${title}</div><div class="notif-card-msg">${escapeHtml(item.message)}</div><div class="notif-card-meta"><span>${escapeHtml(item.created_at)}</span>${dlHtml}</div>${msgLink}</div>`;
                 }).join('');
             }
 
@@ -1327,15 +1343,18 @@ BASE_HTML = '''
                 const nType = (item.notif_type || 'APPROVED').toUpperCase();
                 const isCancelled = nType === 'CANCELLED';
                 const isCs = nType === 'CS_REPLY';
+                const isAdminMessage = nType === 'ADMIN_MESSAGE';
                 let symbol = '✅', title = 'Approved — File TXT Siap Di Unduh', cls = 'notif-toast';
                 if (isCancelled) { symbol = '❌'; title = 'Pesanan Dibatalkan / Ditolak'; cls = 'notif-toast is-cancelled'; }
                 else if (isCs) { symbol = '💬'; title = 'Balasan CS / Admin'; cls = 'notif-toast is-cs'; }
+                else if (isAdminMessage) { symbol = '📨'; title = 'Pesan Baru dari Admin'; cls = 'notif-toast is-cs'; }
                 const dlHtml = (!isCancelled && !isCs && item.download_url)
                     ? `<div style="margin-top:6px;"><a href="${escapeHtml(item.download_url)}" style="color:#6ee7b7; font-weight:800; text-decoration:underline;">⬇ Download File TXT</a></div>`
                     : '';
+                const msgLink = isAdminMessage ? '<div style="margin-top:6px;"><a href="/messages" style="color:#7dd3fc;font-weight:800;">Buka Pesan</a></div>' : '';
                 const toast = document.createElement('div');
                 toast.className = cls;
-                toast.innerHTML = `<strong>${symbol} ${escapeHtml(title)}</strong><div>${escapeHtml(item.message)}</div>${dlHtml}<small>${escapeHtml(item.created_at)}</small>`;
+                toast.innerHTML = `<strong>${symbol} ${escapeHtml(title)}</strong><div>${escapeHtml(item.message)}</div>${dlHtml}${msgLink}<small>${escapeHtml(item.created_at)}</small>`;
                 wrap.appendChild(toast);
                 setTimeout(() => { toast.remove(); }, 6000);
             }
@@ -2947,6 +2966,119 @@ def dashboard():
     '''
     return render_page(html, orders=orders, variants=variants)
 
+@app.route('/messages', methods=['GET', 'POST'])
+def user_messages():
+    if not session.get('user_id'):
+        flash("Silakan masuk terlebih dahulu untuk membuka pesan.")
+        return redirect(url_for('login'))
+    user_id = int(session['user_id'])
+    conn = get_db()
+    cur = conn.cursor()
+    if request.method == 'POST':
+        body = (request.form.get('body') or '').strip()
+        upload = request.files.get('attachment')
+        if not body and not (upload and upload.filename):
+            flash("Isi pesan atau pilih file terlebih dahulu.")
+            cur.close(); conn.close()
+            return redirect(url_for('user_messages'))
+        file_name = file_data = file_mime = None
+        if upload and upload.filename:
+            file_name = secure_filename(upload.filename)[:180]
+            file_data = upload.read()
+            file_mime = upload.mimetype or 'application/octet-stream'
+            if len(file_data) > 8 * 1024 * 1024:
+                flash("Ukuran lampiran maksimal 8 MB.")
+                cur.close(); conn.close()
+                return redirect(url_for('user_messages'))
+        now = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+        cur.execute("INSERT INTO support_messages (user_id, sender_role, body, file_name, file_data, file_mime, created_at) VALUES (%s, 'USER', %s, %s, %s, %s, %s)",
+                    (user_id, body, file_name, file_data, file_mime, now))
+        conn.commit()
+        flash("Pesan berhasil dikirim ke admin.")
+        cur.close(); conn.close()
+        return redirect(url_for('user_messages'))
+    cur.execute("UPDATE support_messages SET read_at = %s WHERE user_id = %s AND sender_role = 'ADMIN' AND read_at IS NULL",
+                (datetime.now().strftime('%Y-%m-%d %H:%M:%S'), user_id))
+    cur.execute("SELECT id, sender_role, body, file_name, created_at FROM support_messages WHERE user_id = %s ORDER BY id ASC LIMIT 200", (user_id,))
+    messages = cur.fetchall()
+    conn.commit(); cur.close(); conn.close()
+    html = '''
+    <div style="max-width:900px;margin:0 auto;">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:16px;">
+        <div><h2 class="section-heading" style="font-size:1.5rem;">📨 Pesan Admin</h2><span class="section-sub">Hubungi owner dan lihat balasan admin di sini.</span></div>
+        <a href="/" class="btn btn-outline">← Kembali</a>
+      </div>
+      <div class="card" style="margin-bottom:14px;">
+        <div style="max-height:55vh;overflow:auto;display:flex;flex-direction:column;gap:10px;padding:4px;">
+          {% for m in messages %}
+          <div style="align-self:{{ 'flex-end' if m.sender_role == 'USER' else 'flex-start' }};max-width:85%;background:{{ 'rgba(37,99,235,.22)' if m.sender_role == 'USER' else 'rgba(15,23,42,.8)' }};border:1px solid rgba(125,211,252,.2);padding:11px 13px;border-radius:13px;">
+            <b style="font-size:.78rem;color:{{ '#7dd3fc' if m.sender_role == 'USER' else '#6ee7b7' }};">{{ 'Kamu' if m.sender_role == 'USER' else 'Admin / Owner' }}</b>
+            {% if m.body %}<div style="white-space:pre-wrap;overflow-wrap:anywhere;margin-top:5px;">{{ m.body }}</div>{% endif %}
+            {% if m.file_name %}<div style="margin-top:8px;"><a class="btn btn-outline" style="padding:5px 9px;font-size:.78rem;" href="/message-file/{{ m.id }}">📎 {{ m.file_name }} — Unduh</a></div>{% endif %}
+            <small style="display:block;color:var(--text-muted);margin-top:7px;">{{ m.created_at }}</small>
+          </div>
+          {% else %}<div style="text-align:center;color:var(--text-muted);padding:30px;">Belum ada pesan. Kamu bisa mengirim pesan ke admin melalui kolom di bawah.</div>{% endfor %}
+        </div>
+      </div>
+      <div class="card">
+        <form method="POST" enctype="multipart/form-data">
+          <div class="form-group"><label>Tulis pesan</label><textarea name="body" rows="4" placeholder="Ceritakan kendala atau tulis pesan untuk admin..."></textarea></div>
+          <div class="form-group"><label>Lampiran (opsional, maksimal 8 MB)</label><input type="file" name="attachment"></div>
+          <button type="submit" class="btn btn-primary" style="width:100%;justify-content:center;">Kirim Pesan</button>
+        </form>
+      </div>
+    </div>'''
+    return render_page(html, messages=messages)
+
+@app.route('/message-file/<int:message_id>')
+def support_message_file(message_id):
+    if not session.get('user_id'):
+        return redirect(url_for('login'))
+    conn = get_db(); cur = conn.cursor()
+    cur.execute("SELECT user_id, sender_role, file_name, file_data, file_mime FROM support_messages WHERE id = %s", (message_id,))
+    row = cur.fetchone(); cur.close(); conn.close()
+    if not row or (row['user_id'] != session.get('user_id') and not admin_unlocked()):
+        return "File tidak ditemukan atau akses ditolak.", 404
+    if not row['file_data']:
+        return "Lampiran tidak tersedia.", 404
+    return send_file(io.BytesIO(bytes(row['file_data'])), mimetype=row['file_mime'] or 'application/octet-stream',
+                     as_attachment=True, download_name=row['file_name'] or 'lampiran')
+
+@app.route('/admin/messages/send', methods=['POST'])
+def admin_send_message():
+    if not admin_unlocked():
+        return redirect(url_for('admin_pin_verify'))
+    try:
+        user_id = int(request.form.get('user_id') or 0)
+    except (TypeError, ValueError):
+        user_id = 0
+    body = (request.form.get('body') or '').strip()
+    upload = request.files.get('attachment')
+    if not user_id or (not body and not (upload and upload.filename)):
+        flash("Pilih pengguna dan isi pesan atau lampirkan file.")
+        return redirect(url_for('admin_panel'))
+    file_name = file_data = file_mime = None
+    if upload and upload.filename:
+        file_name = secure_filename(upload.filename)[:180]
+        file_data = upload.read()
+        file_mime = upload.mimetype or 'application/octet-stream'
+        if len(file_data) > 8 * 1024 * 1024:
+            flash("Ukuran lampiran maksimal 8 MB.")
+            return redirect(url_for('admin_panel'))
+    now = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+    conn = get_db(); cur = conn.cursor()
+    cur.execute("SELECT id, username FROM users WHERE id = %s", (user_id,))
+    target = cur.fetchone()
+    if not target:
+        cur.close(); conn.close(); flash("Pengguna tidak ditemukan."); return redirect(url_for('admin_panel'))
+    cur.execute("INSERT INTO support_messages (user_id, sender_role, body, file_name, file_data, file_mime, created_at) VALUES (%s, 'ADMIN', %s, %s, %s, %s, %s)",
+                (user_id, body, file_name, file_data, file_mime, now))
+    cur.execute("INSERT INTO order_notifications (user_id, invoice, variant_name, qty, notif_type, message, created_at) VALUES (%s, 'ADMIN-MSG', 'Pesan Admin', 1, 'ADMIN_MESSAGE', %s, %s)",
+                (user_id, f"Admin mengirim pesan baru. Buka menu Pesan Admin untuk melihatnya.", now))
+    conn.commit(); cur.close(); conn.close()
+    flash(f"Pesan berhasil dikirim ke @{target['username']}.")
+    return redirect(url_for('admin_panel'))
+
 @app.route('/admin')
 def admin_panel():
     if not session.get('user_id') or not session.get('is_admin'):
@@ -2957,6 +3089,12 @@ def admin_panel():
     conn = get_db()
     cur = conn.cursor()
     snap = get_admin_snapshot(cur)
+    cur.execute("SELECT id, username FROM users ORDER BY username ASC")
+    message_users = cur.fetchall()
+    cur.execute("SELECT m.id, m.user_id, u.username, m.sender_role, m.body, m.file_name, m.created_at, m.read_at FROM support_messages m JOIN users u ON u.id = m.user_id ORDER BY m.id DESC LIMIT 100")
+    support_messages = cur.fetchall()
+    cur.execute("SELECT COUNT(*) AS total FROM support_messages WHERE sender_role = 'USER' AND read_at IS NULL")
+    unread_user_messages = int((cur.fetchone() or {}).get('total') or 0)
     cur.close()
     conn.close()
 
@@ -3005,6 +3143,7 @@ def admin_panel():
         <div class="admin-menu-list" id="adminMenuList">
             <button type="button" class="admin-menu-btn is-key active" data-target="panel-orders" id="tabBtnOrders"><span class="menu-icon">🧾</span>Verifikasi Pesanan ({{ total_orders }})</button>
             <button type="button" class="admin-menu-btn" data-target="panel-cs" id="tabBtnCs"><span class="menu-icon">💬</span>Kontak CS / Chat ({{ cs_tickets|length }})</button>
+            <button type="button" class="admin-menu-btn" data-target="panel-messages" id="tabBtnMessages"><span class="menu-icon">📨</span>Pesan Pengguna ({{ unread_user_messages }} baru)</button>
             <button type="button" class="admin-menu-btn" data-target="panel-refund" id="tabBtnRefund"><span class="menu-icon">💳</span>Reffund saldo ({{ refunds|length }})</button>
             <button type="button" class="admin-menu-btn" data-target="panel-reset-pw" id="tabBtnResetPw"><span class="menu-icon">🔑</span>Reset Password ({{ reset_requests|length }})</button>
             <button type="button" class="admin-menu-btn" data-target="panel-pw" id="tabBtnPw"><span class="menu-icon">📜</span>Log Password ({{ pw_logs|length }})</button>
@@ -3078,6 +3217,33 @@ def admin_panel():
                     </tbody>
                 </table>
             </div>
+        </div>
+
+        <div id="panel-messages" class="admin-section-panel">
+          <div class="card" style="margin-bottom:14px;">
+            <h3 class="admin-green" style="margin-bottom:12px;">📨 Kirim Pesan ke Pengguna</h3>
+            <form action="/admin/messages/send" method="POST" enctype="multipart/form-data">
+              <div class="form-group"><label>Pilih pengguna terdaftar</label>
+                <select name="user_id" required><option value="">-- Pilih pengguna --</option>{% for u in message_users %}<option value="{{ u.id }}">{{ u.username }} (ID: {{ u.id }})</option>{% endfor %}</select>
+              </div>
+              <div class="form-group"><label>Pesan teks</label><textarea name="body" rows="4" placeholder="Tulis pesan untuk pelanggan..."></textarea></div>
+              <div class="form-group"><label>Lampiran (opsional, maksimal 8 MB)</label><input type="file" name="attachment"></div>
+              <button type="submit" class="btn admin-btn-key">Kirim Pesan</button>
+            </form>
+          </div>
+          <div class="card">
+            <h3 class="admin-green" style="margin-bottom:10px;">Riwayat Pesan Terbaru</h3>
+            <div class="table-wrap" style="max-height:48vh;overflow:auto;">
+              <table><thead><tr><th>Pengguna</th><th>Pengirim</th><th>Pesan</th><th>Lampiran</th><th>Waktu</th><th>Status</th></tr></thead>
+                <tbody>{% for m in support_messages %}<tr>
+                  <td><b>{{ m.username }}</b></td><td>{{ 'Admin' if m.sender_role == 'ADMIN' else 'User' }}</td>
+                  <td style="white-space:pre-wrap;min-width:180px;">{{ m.body or '—' }}</td>
+                  <td>{% if m.file_name %}<a href="/message-file/{{ m.id }}">{{ m.file_name }}</a>{% else %}—{% endif %}</td>
+                  <td><small>{{ m.created_at }}</small></td><td>{{ 'Dibaca' if m.read_at else ('Belum dibaca' if m.sender_role == 'ADMIN' else 'Pesan masuk') }}</td>
+                </tr>{% else %}<tr><td colspan="6" style="text-align:center;padding:20px;">Belum ada pesan.</td></tr>{% endfor %}</tbody>
+              </table>
+            </div>
+          </div>
         </div>
 
         <div id="panel-refund" class="admin-section-panel">
@@ -3647,7 +3813,9 @@ def admin_panel():
         today_web_views=today_web_views,
         web_views_by_path=web_views_by_path,
         variants=variants,
-        variants_json=variants_json
+        variants_json=variants_json,
+        message_users=message_users, support_messages=support_messages,
+        unread_user_messages=unread_user_messages
     )
 
 @app.route('/admin/reset-password/<int:req_id>/<decision>')
