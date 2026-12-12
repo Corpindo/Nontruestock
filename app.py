@@ -1433,18 +1433,47 @@ def index():
         .home-redesign .sla-banner { line-height:1.55; }
         .home-redesign .sys-tags { display:flex; flex-wrap:wrap; gap:8px; }
         .home-redesign .sys-tag { max-width:100%; }
-        .home-redesign .product-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; }
-        .home-redesign .product-card {
-            display:flex; flex-direction:column; justify-content:space-between; gap:18px;
-            min-width:0; padding:20px; border:1px solid rgba(56,189,248,.2);
-            background:linear-gradient(145deg,rgba(12,35,73,.96),rgba(5,19,43,.98));
-            border-radius:18px;
+        .home-redesign .stock-accordion {
+            overflow:hidden; border:1px solid rgba(56,189,248,.25); border-radius:19px;
+            background:linear-gradient(145deg,rgba(9,29,62,.98),rgba(4,17,39,.99));
+            box-shadow:0 12px 30px rgba(0,0,0,.14);
         }
-        .home-redesign .product-card h2 { margin-top:10px; }
-        .home-redesign .product-card .price-tag { margin-top:14px; }
-        .home-redesign .product-card .stock-box { margin-top:12px; }
-        .home-redesign .product-card form { margin-top:auto; }
-        .home-redesign .product-card .form-group { margin-bottom:12px; }
+        .home-redesign .stock-accordion-heading {
+            display:flex; align-items:center; justify-content:space-between; gap:12px;
+            padding:17px 19px; border-bottom:1px solid rgba(56,189,248,.18);
+        }
+        .home-redesign .stock-accordion-heading h2 { margin:0; font-size:1.12rem; font-weight:850; }
+        .home-redesign .stock-accordion-heading p { margin:4px 0 0; color:#9fb8d7; font-size:.82rem; }
+        .home-redesign .stock-accordion details { border-bottom:1px solid rgba(56,189,248,.14); }
+        .home-redesign .stock-accordion details:last-child { border-bottom:0; }
+        .home-redesign .stock-accordion summary {
+            display:flex; align-items:center; justify-content:space-between; gap:12px;
+            padding:16px 19px; cursor:pointer; list-style:none; user-select:none;
+            color:#eaf4ff; font-weight:800; transition:background .18s ease;
+        }
+        .home-redesign .stock-accordion summary::-webkit-details-marker { display:none; }
+        .home-redesign .stock-accordion summary:hover,
+        .home-redesign .stock-accordion details[open] > summary { background:rgba(30,105,190,.16); }
+        .home-redesign .stock-tab-title { display:flex; align-items:center; gap:11px; min-width:0; }
+        .home-redesign .stock-tab-icon {
+            display:grid; place-items:center; flex:0 0 34px; width:34px; height:34px;
+            border-radius:10px; color:#5bd2ff; background:rgba(14,165,233,.13);
+            border:1px solid rgba(56,189,248,.2); font-size:.95rem;
+        }
+        .home-redesign .stock-tab-name { overflow-wrap:anywhere; }
+        .home-redesign .stock-tab-meta { display:flex; align-items:center; gap:9px; flex:0 0 auto; color:#9fb8d7; font-size:.78rem; }
+        .home-redesign .stock-tab-chevron { color:#55c8ff; font-size:1.1rem; transition:transform .18s ease; }
+        .home-redesign .stock-accordion details[open] .stock-tab-chevron { transform:rotate(180deg); }
+        .home-redesign .stock-accordion-content { padding:5px 19px 20px; }
+        .home-redesign .stock-accordion-content .product-card {
+            display:flex; flex-direction:column; justify-content:space-between; gap:18px;
+            min-width:0; padding:8px 0 0; border:0; background:transparent; border-radius:0; box-shadow:none;
+        }
+        .home-redesign .stock-accordion-content .product-card h2 { margin-top:10px; }
+        .home-redesign .stock-accordion-content .product-card .price-tag { margin-top:14px; }
+        .home-redesign .stock-accordion-content .product-card .stock-box { margin-top:12px; }
+        .home-redesign .stock-accordion-content .product-card form { margin-top:18px; }
+        .home-redesign .stock-accordion-content .product-card .form-group { margin-bottom:12px; }
         .home-redesign .info-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; }
         .home-redesign .info-card { min-width:0; }
         .home-redesign .info-list { padding-left:19px; }
@@ -1454,8 +1483,11 @@ def index():
             .home-redesign .hero { padding:21px 18px; border-radius:17px; }
             .home-redesign .hero-boxes-3 { grid-template-columns:1fr; gap:10px; margin-top:16px; }
             .home-redesign .dupe-box { padding:14px 15px; }
-            .home-redesign .product-grid, .home-redesign .info-grid { grid-template-columns:1fr; gap:12px; }
-            .home-redesign .product-card { padding:17px; }
+            .home-redesign .stock-accordion-heading { padding:15px; }
+            .home-redesign .stock-accordion summary { padding:14px 15px; }
+            .home-redesign .stock-tab-meta { font-size:.72rem; }
+            .home-redesign .stock-accordion-content { padding:4px 15px 17px; }
+            .home-redesign .info-grid { grid-template-columns:1fr; gap:12px; }
             .home-redesign .hero-steps { display:grid; grid-template-columns:1fr; }
             .home-redesign .step-pill { width:100%; }
             .home-redesign .sys-tags { flex-direction:column; }
@@ -1505,34 +1537,55 @@ def index():
             </div>
         </section>
 
-        <section class="product-grid">
-            {% for key, item in variants.items() %}
-            <div class="product-card">
+        <section class="stock-accordion" aria-label="Daftar stok produk">
+            <div class="stock-accordion-heading">
                 <div>
-                    <span class="badge">{{ item.badge }}</span>
-                    <h2 style="font-size:1.28rem; font-weight:800; color:var(--navy);">{{ item.name }}</h2>
-                    <p style="font-size:0.87rem; color:var(--text-muted); margin-top:6px;">{{ item.desc }}</p>
-                    <div class="price-tag">{{ item.price | rp }}</div>
-                    <div style="font-size:0.8rem; font-weight:700; color:var(--cyan);">{{ item.lines }}</div>
-                    <div class="stock-box">
-                        <span>Stok Tersedia:</span>
-                        <span class="stock-num">{{ stocks[key] }} File</span>
+                    <h2>Stok Produk</h2>
+                    <p>Pilih judul untuk melihat detail dan stok yang tersedia.</p>
+                </div>
+                <span class="badge">{{ variants|length }} Kategori</span>
+            </div>
+            {% for key, item in variants.items() %}
+            <details>
+                <summary>
+                    <span class="stock-tab-title">
+                        <span class="stock-tab-icon">▦</span>
+                        <span class="stock-tab-name">{{ item.name }}</span>
+                    </span>
+                    <span class="stock-tab-meta">
+                        <span>{{ stocks[key] }} File</span>
+                        <span class="stock-tab-chevron">⌄</span>
+                    </span>
+                </summary>
+                <div class="stock-accordion-content">
+                    <div class="product-card">
+                        <div>
+                            <span class="badge">{{ item.badge }}</span>
+                            <h2 style="font-size:1.28rem; font-weight:800; color:var(--navy);">{{ item.name }}</h2>
+                            <p style="font-size:0.87rem; color:var(--text-muted); margin-top:6px;">{{ item.desc }}</p>
+                            <div class="price-tag">{{ item.price | rp }}</div>
+                            <div style="font-size:0.8rem; font-weight:700; color:var(--cyan);">{{ item.lines }}</div>
+                            <div class="stock-box">
+                                <span>Stok Tersedia:</span>
+                                <span class="stock-num">{{ stocks[key] }} File</span>
+                            </div>
+                        </div>
+
+                        <form action="/checkout" method="POST">
+                            <input type="hidden" name="variant" value="{{ key }}">
+                            <div class="form-group">
+                                <label>Jumlah Beli (File .txt)</label>
+                                <input type="number" name="qty" min="1" max="{{ stocks[key] if stocks[key] > 0 else 1 }}" value="1" required {% if stocks[key] == 0 %}disabled{% endif %}>
+                            </div>
+                            {% if stocks[key] > 0 %}
+                                <button type="submit" class="btn btn-primary" style="width:100%; justify-content:center; padding:12px;">Beli Sekarang →</button>
+                            {% else %}
+                                <button type="button" class="btn" style="width:100%; justify-content:center; background:rgba(15, 23, 42, 0.7); color:#94a3b8; cursor:not-allowed;" disabled>Stok Habis</button>
+                            {% endif %}
+                        </form>
                     </div>
                 </div>
-
-                <form action="/checkout" method="POST">
-                    <input type="hidden" name="variant" value="{{ key }}">
-                    <div class="form-group">
-                        <label>Jumlah Beli (File .txt)</label>
-                        <input type="number" name="qty" min="1" max="{{ stocks[key] if stocks[key] > 0 else 1 }}" value="1" required {% if stocks[key] == 0 %}disabled{% endif %}>
-                    </div>
-                    {% if stocks[key] > 0 %}
-                        <button type="submit" class="btn btn-primary" style="width:100%; justify-content:center; padding:12px;">Beli Sekarang →</button>
-                    {% else %}
-                        <button type="button" class="btn" style="width:100%; justify-content:center; background:rgba(15, 23, 42, 0.7); color:#94a3b8; cursor:not-allowed;" disabled>Stok Habis</button>
-                    {% endif %}
-                </form>
-            </div>
+            </details>
             {% endfor %}
         </section>
 
