@@ -827,7 +827,7 @@ BASE_HTML = '''
         .qris-paid-overlay {
             position: absolute;
             inset: 0;
-            background: rgba(15, 79, 224, 0.96);
+            background: rgba(6, 120, 72, 0.97);
             color: #ffffff;
             display: flex;
             flex-direction: column;
@@ -835,7 +835,7 @@ BASE_HTML = '''
             justify-content: center;
             text-align: center;
             padding: 14px;
-            border: 1.5px solid rgba(147, 197, 253, 0.7);
+            border: 1.5px solid rgba(134, 239, 172, 0.85);
             border-radius: 12px;
             z-index: 5;
         }
@@ -853,7 +853,7 @@ BASE_HTML = '''
         .cara-bayar-box {
             margin-top: 12px;
             text-align: left;
-            background: rgba(9, 24, 52, 0.88);
+            background: rgba(6, 78, 59, 0.94);
             border: 1px solid rgba(125, 211, 252, 0.24);
             border-radius: 12px;
             padding: 12px 14px;
@@ -1179,11 +1179,9 @@ BASE_HTML = '''
                     <a href="/" class="menu-item">Halaman Utama</a>
                     <a href="/tutorial-method" class="menu-item accent">Tutorial Method Nontrue</a>
                     {% if session.get('user_id') %}
-                        <a href="/riwayat-transaksi" class="menu-item">Riwayat Transaksi</a>
-                        <a href="/dashboard" class="menu-item">Pesanan Saya</a>
+                        <a href="/riwayat-pesanan" class="menu-item">Riwayat Pesanan</a>
                     {% endif %}
-                    <a href="/cs-chat" class="menu-item accent">Kontak CS / Chat</a>
-                    {% if session.get('user_id') %}<a href="/messages" class="menu-item">📨 Pesan Admin</a>{% endif %}
+                    {% if session.get('user_id') %}<a href="/messages" class="menu-item">Chat Admin</a>{% endif %}
                     <a href="/refund" class="menu-item">Reffund saldo</a>
                     <a href="/bug-report" class="menu-item">Bug report</a>
                     {% if session.get('user_id') %}
@@ -1305,7 +1303,7 @@ BASE_HTML = '''
                     const dlHtml = (!isCancelled && !isCs && item.download_url)
                         ? `<a href="${escapeHtml(item.download_url)}" class="notif-dl-link">⬇ Download TXT</a>`
                         : '';
-                    const msgLink = isAdminMessage ? '<div style="margin-top:6px;"><a class="notif-dl-link" href="/messages">Buka Pesan Admin</a></div>' : '';
+                    const msgLink = isAdminMessage ? '<div style="margin-top:6px;"><a class="notif-dl-link" href="/messages">Buka Chat Admin</a></div>' : '';
                     return `<div class="notif-card-item ${cls}"><div class="notif-card-title">${title}</div><div class="notif-card-msg">${escapeHtml(item.message)}</div><div class="notif-card-meta"><span>${escapeHtml(item.created_at)}</span>${dlHtml}</div>${msgLink}</div>`;
                 }).join('');
             }
@@ -1443,7 +1441,7 @@ def index():
         </div>
 
         <div class="sla-banner">
-            Jika tidak di approve dalam 1x24 jam, uang akan sepenuhnya kembali. buka menu kontak cs atau reffund saldo jika hal ini terjadi
+            Jika pembayaran tidak disetujui dalam 1x24 jam, uang akan sepenuhnya dikembalikan. Hubungi admin melalui menu Chat Admin atau ajukan refund saldo jika diperlukan.
         </div>
 
         <div class="sys-tags">
@@ -1499,7 +1497,7 @@ def index():
             <ul class="info-list">
                 <li><b>Wajib ACC Admin Terlebih Dahulu</b>Admin akan mengecek kesesuaian nominal dan bukti transfer sebelum membuka akses unduhan file.</li>
                 <li><b>File TXT Per Item (PSN-Kode-1.txt, dst.)</b>Begitu di-ACC, setiap file yang kamu pesan siap diunduh satu per satu maupun sekaligus.</li>
-                <li><b>Bug report &amp; Kontak CS</b>Jika menemukan bug atau kendala, buka menu <a href="/bug-report" style="color:#38bdf8; font-weight:700;">Bug report</a> atau <a href="/cs-chat" style="color:#38bdf8; font-weight:700;">Kontak CS / Chat</a>.</li>
+                <li><b>Bug report &amp; Chat Admin</b>Jika menemukan bug atau kendala, buka menu <a href="/bug-report" style="color:#38bdf8; font-weight:700;">Bug report</a> atau <a href="/messages" style="color:#38bdf8; font-weight:700;">Chat Admin</a>.</li>
             </ul>
         </div>
     </div>
@@ -1535,7 +1533,7 @@ def tutorial_method():
                     <a href="/register" class="btn btn-outline">Daftar Akun</a>
                 {% else %}
                     <a href="/" class="btn btn-primary">Beli Ress Fresh</a>
-                    <a href="/riwayat-transaksi" class="btn btn-outline">Cek Riwayat Transaksi</a>
+                    <a href="/riwayat-pesanan" class="btn btn-outline">Cek Riwayat Pesanan</a>
                 {% endif %}
             </div>
         </div>
@@ -1903,7 +1901,7 @@ def delete_tutorial_method(method_id):
     flash(f"Bagian '{deleted['title']}' dihapus." if deleted else "Bagian tidak ditemukan.")
     return redirect(url_for('tutorial_method'))
 
-@app.route('/riwayat-transaksi')
+@app.route('/riwayat-pesanan')
 def riwayat_transaksi():
     if not session.get('user_id'):
         flash("Silakan masuk terlebih dahulu untuk melihat riwayat transaksi.")
@@ -1920,7 +1918,7 @@ def riwayat_transaksi():
     html = '''
     <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:16px;">
         <div>
-            <h2 class="section-heading" style="font-size:1.5rem;">Riwayat Transaksi Saya</h2>
+            <h2 class="section-heading" style="font-size:1.5rem;">Riwayat Pesanan</h2>
             <span class="section-sub">Seluruh riwayat transaksi milik akun {{ session.get('username') }}</span>
         </div>
         <a href="/" class="btn btn-outline">← Halaman Utama</a>
@@ -1951,97 +1949,8 @@ def riwayat_transaksi():
     return render_page(html, my_orders=my_orders, variants=variants)
 
 @app.route('/cs-chat', methods=['GET', 'POST'])
-def cs_chat():
-    if not session.get('user_id'):
-        flash("Silakan masuk terlebih dahulu untuk membuka Kontak CS / Chat.")
-        return redirect(url_for('login'))
-
-    conn = get_db()
-    cur = conn.cursor()
-    cur.execute("SELECT invoice, status FROM orders WHERE user_id = %s ORDER BY id DESC LIMIT 30", (session['user_id'],))
-    user_invoices = cur.fetchall()
-
-    if request.method == 'POST':
-        invoice = request.form.get('invoice', '').strip().upper()
-        reason = request.form.get('reason', '').strip()
-        if not invoice or not reason:
-            flash("Kode invoice yang bermasalah dan alasan wajib diisi.")
-            cur.close()
-            conn.close()
-            return redirect(url_for('cs_chat'))
-
-        now_str = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
-        cur.execute(
-            "INSERT INTO cs_tickets (user_id, username, invoice, reason, status, created_at) VALUES (%s, %s, %s, %s, 'OPEN', %s)",
-            (session['user_id'], session['username'], invoice, reason, now_str)
-        )
-        conn.commit()
-        cur.close()
-        conn.close()
-        flash(f"Pesan CS untuk invoice {invoice} berhasil dikirim.")
-        return redirect(url_for('cs_chat'))
-
-    cur.execute("SELECT * FROM cs_tickets WHERE user_id = %s ORDER BY id DESC", (session['user_id'],))
-    tickets = cur.fetchall()
-    cur.close()
-    conn.close()
-
-    html = '''
-    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:18px;">
-        <div>
-            <h2 class="section-heading" style="font-size:1.5rem;">💬 Kontak CS / Chat</h2>
-            <span class="section-sub">Kirim kode invoice bermasalah beserta alasannya</span>
-        </div>
-        <a href="/" class="btn btn-outline">← Halaman Utama</a>
-    </div>
-    <div style="max-width:620px; margin-bottom:24px;" class="card">
-        <form method="POST">
-            <div class="form-group">
-                <label>Kode Invoice yang Bermasalah</label>
-                <input type="text" name="invoice" list="myInvoiceList" placeholder="Contoh: PSN-XXXX-XXXX-XXXX" required>
-                <datalist id="myInvoiceList">
-                    {% for inv in user_invoices %}
-                        <option value="{{ inv.invoice }}">{{ inv.invoice }} ({{ inv.status }})</option>
-                    {% endfor %}
-                </datalist>
-            </div>
-            <div class="form-group">
-                <label>Alasan / Detail Kendala</label>
-                <textarea name="reason" rows="3" placeholder="Jelaskan kendala pada invoice tersebut..." required></textarea>
-            </div>
-            <button type="submit" class="btn btn-primary" style="width:100%; justify-content:center; padding:11px;">Kirim ke CS</button>
-        </form>
-    </div>
-    <h3 class="section-heading" style="margin-bottom:10px;">Riwayat Kontak CS Saya</h3>
-    <div class="table-wrap">
-        <table>
-            <thead>
-                <tr><th>Invoice</th><th>Alasan</th><th>Balasan CS / Admin</th><th>Status</th><th>Waktu</th></tr>
-            </thead>
-            <tbody>
-                {% for t in tickets %}
-                <tr>
-                    <td><b>{{ t.invoice }}</b></td>
-                    <td>{{ t.reason }}</td>
-                    <td>
-                        {% if t.admin_reply %}
-                            <div style="color:#6ee7b7; font-weight:700;">{{ t.admin_reply }}</div>
-                            <small style="color:var(--text-muted);">{{ t.replied_at or '' }}</small>
-                        {% else %}
-                            <span style="color:var(--text-muted); font-size:0.8rem;">Menunggu balasan...</span>
-                        {% endif %}
-                    </td>
-                    <td><span class="status-pill st-{{ t.status }}">{{ t.status }}</span></td>
-                    <td><small style="color:var(--text-muted);">{{ t.created_at }}</small></td>
-                </tr>
-                {% else %}
-                <tr><td colspan="5" style="text-align:center; padding:24px; color:var(--text-muted);">Belum ada riwayat kontak CS.</td></tr>
-                {% endfor %}
-            </tbody>
-        </table>
-    </div>
-    '''
-    return render_page(html, user_invoices=user_invoices, tickets=tickets)
+def cs_chat_legacy():
+    return redirect(url_for('user_messages'))
 
 @app.route('/refund', methods=['GET', 'POST'])
 def refund_page():
@@ -2518,7 +2427,7 @@ def checkout():
                         <li>4. Tunggu persetujuan admin</li>
                         <li>5. Setelah admin approve, file TXT siap diunduh</li>
                     </ul>
-                    <div class="cara-bayar-note">Jika tidak di approve dalam 1x24 jam, uang akan sepenuhnya kembali. buka menu kontak cs atau reffund saldo jika hal ini terjadi</div>
+                    <div class="cara-bayar-note">Jika pembayaran tidak disetujui dalam 1x24 jam, uang akan sepenuhnya dikembalikan. Hubungi admin melalui menu Chat Admin atau ajukan refund saldo jika diperlukan.</div>
                 </div>
             </div>
         </div>
@@ -2637,6 +2546,11 @@ def order_detail(invoice):
 
     if request.method == 'POST' and 'proof' in request.files:
         file = request.files['proof']
+        if order['proof_file']:
+            cur.close()
+            conn.close()
+            flash("Bukti pembayaran untuk invoice ini sudah pernah dikirim dan tidak dapat diganti.")
+            return redirect(url_for('order_detail', invoice=invoice))
         if file and file.filename:
             ext = os.path.splitext(file.filename)[1].lower()
             if ext not in IMAGE_EXTS:
@@ -2647,13 +2561,17 @@ def order_detail(invoice):
             filename = secure_filename(f"{invoice}_bukti{ext}")
             proof_bytes = file.read()
             cur.execute(
-                "UPDATE orders SET proof_file = %s, proof_data = %s, proof_mime = %s WHERE invoice = %s",
+                "UPDATE orders SET proof_file = %s, proof_data = %s, proof_mime = %s WHERE invoice = %s AND proof_file IS NULL",
                 (filename, bytes(proof_bytes), file.mimetype or 'image/png', invoice)
             )
+            updated = cur.rowcount
             conn.commit()
             cur.close()
             conn.close()
-            flash("Bukti pembayaran diperbarui! Status tetap PENDING menunggu pengecekan admin.")
+            if not updated:
+                flash("Bukti pembayaran untuk invoice ini sudah pernah dikirim dan tidak dapat diganti.")
+            else:
+                flash("Bukti pembayaran berhasil dikirim. Bukti hanya dapat dikirim satu kali untuk setiap invoice.")
             return redirect(url_for('order_detail', invoice=invoice))
 
     cur.close()
@@ -2688,7 +2606,7 @@ def order_detail(invoice):
                         <a href="/download-all/{{ order.invoice }}" class="btn btn-success">📦 Download Semua (.ZIP)</a>
                     {% endif %}
                     <a href="/refund" class="btn btn-outline">Reffund saldo</a>
-                    <a href="/cs-chat" class="btn btn-outline">💬 Kontak CS / Chat</a>
+                    <a href="/messages" class="btn btn-outline">Chat Admin</a>
                     <button onclick="window.print()" class="btn btn-primary">🖨 Cetak Struk</button>
                 </div>
             </div>
@@ -2731,20 +2649,26 @@ def order_detail(invoice):
                         <li>4. Tunggu persetujuan admin</li>
                         <li>5. Setelah admin approve, file siap diunduh</li>
                     </ul>
-                    <div class="cara-bayar-note">Jika tidak di approve dalam 1x24 jam, uang akan sepenuhnya kembali. buka menu kontak cs atau reffund saldo jika hal ini terjadi</div>
+                    <div class="cara-bayar-note">Jika pembayaran tidak disetujui dalam 1x24 jam, uang akan sepenuhnya dikembalikan. Hubungi admin melalui menu Chat Admin atau ajukan refund saldo jika diperlukan.</div>
                 </div>
             </div>
         </div>
 
-        <div id="rtUploadBoxWrap" {% if order.status not in ['PENDING', 'VERIFYING'] %}style="display:none;"{% endif %}>
+        {% if order.proof_file %}
+        <div class="upload-simple-box" style="margin-bottom:14px;">
+            <div style="color:#6ee7b7;font-weight:700;">Bukti pembayaran sudah diterima.</div>
+            <div style="font-size:0.82rem;color:var(--text-muted);margin-top:4px;">Bukti hanya dapat dikirim satu kali untuk invoice ini dan tidak dapat diganti.</div>
+        </div>
+        {% endif %}
+        <div id="rtUploadBoxWrap" {% if order.status not in ['PENDING', 'VERIFYING'] or order.proof_file %}style="display:none;"{% endif %}>
             <div class="upload-simple-box no-print">
-                <label style="margin-bottom:8px;">Upload ulang bukti transfer (jika perlu)</label>
+                <label style="margin-bottom:8px;">Upload bukti transfer</label>
                 <form method="POST" enctype="multipart/form-data" class="upload-simple-row">
                     <input type="file" name="proof" accept="image/*" required style="flex:1; min-width:200px; padding:8px 12px;">
                     <button type="submit" class="btn btn-primary">Kirim Bukti</button>
                 </form>
                 <p id="rtProofNote" style="font-size:0.79rem; color:#6ee7b7; margin-top:8px; font-weight:600; {% if not order.proof_file %}display:none;{% endif %}">
-                    ✓ Bukti terkirim (<span id="rtProofName">{{ order.proof_file or '' }}</span>) — Stok terkunci &amp; status PENDING. Jika tidak di approve dalam 1x24 jam, uang akan sepenuhnya kembali. buka menu kontak cs atau reffund saldo jika hal ini terjadi
+                    ✓ Bukti terkirim (<span id="rtProofName">{{ order.proof_file or '' }}</span>) — Stok terkunci &amp; status PENDING. Jika pembayaran tidak disetujui dalam 1x24 jam, uang akan sepenuhnya dikembalikan. Hubungi admin melalui menu Chat Admin atau ajukan refund saldo jika diperlukan.
                 </p>
             </div>
         </div>
@@ -2801,7 +2725,7 @@ def order_detail(invoice):
                         <div style="display:flex; gap:10px; flex-wrap:wrap;" class="no-print">
                             ${zipHtml}
                             <a href="/refund" class="btn btn-outline">Reffund saldo</a>
-                            <a href="/cs-chat" class="btn btn-outline">💬 Kontak CS / Chat</a>
+                            <a href="/messages" class="btn btn-outline">Chat Admin</a>
                             <button onclick="window.print()" class="btn btn-primary">🖨 Cetak Struk</button>
                         </div>
                     </div>
@@ -2932,39 +2856,11 @@ def download_all_txt(invoice):
 
 @app.route('/dashboard')
 def dashboard():
-    if not session.get('user_id'):
-        return redirect(url_for('login'))
-    conn = get_db()
-    cur = conn.cursor()
-    variants = get_variants(cur)
-    cur.execute("SELECT * FROM orders WHERE user_id = %s ORDER BY id DESC", (session['user_id'],))
-    orders = cur.fetchall()
-    cur.close()
-    conn.close()
+    return redirect(url_for('riwayat_transaksi'))
 
-    html = '''
-    <h2 class="section-heading" style="font-size:1.45rem; margin-bottom:14px;">Pesanan Saya</h2>
-    <div class="table-wrap">
-        <table>
-            <thead><tr><th>Invoice</th><th>Varian</th><th>Jumlah</th><th>Total Bayar</th><th>Status</th><th>Aksi</th></tr></thead>
-            <tbody>
-                {% for o in orders %}
-                <tr>
-                    <td><b>{{ o.invoice }}</b><br><small style="color:var(--text-muted);">{{ o.created_at }}</small></td>
-                    <td>{{ variants[o.variant].name if o.variant in variants else o.variant }}</td>
-                    <td>{{ o.qty }} File</td>
-                    <td><b>{{ o.final_total | rp }}</b></td>
-                    <td><span class="status-pill st-{{ o.status }}">{{ o.status }}</span></td>
-                    <td><a href="/order/{{ o.invoice }}" class="btn btn-primary" style="padding:6px 12px; font-size:0.8rem;">Buka Detail</a></td>
-                </tr>
-                {% else %}
-                <tr><td colspan="6" style="text-align:center; padding:26px; color:var(--text-muted);">Belum ada transaksi.</td></tr>
-                {% endfor %}
-            </tbody>
-        </table>
-    </div>
-    '''
-    return render_page(html, orders=orders, variants=variants)
+@app.route('/riwayat-transaksi')
+def riwayat_transaksi_legacy():
+    return redirect(url_for('riwayat_transaksi'))
 
 @app.route('/messages', methods=['GET', 'POST'])
 def user_messages():
@@ -3005,7 +2901,7 @@ def user_messages():
     html = '''
     <div style="max-width:900px;margin:0 auto;">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:16px;">
-        <div><h2 class="section-heading" style="font-size:1.5rem;">📨 Pesan Admin</h2><span class="section-sub">Hubungi owner dan lihat balasan admin di sini.</span></div>
+        <div><h2 class="section-heading" style="font-size:1.5rem;">Chat Admin</h2><span class="section-sub">Gunakan halaman ini untuk menyampaikan keluhan, pertanyaan, atau meminta bantuan terkait pesanan. Kamu juga bisa mengirim dan menerima file melalui chat ini.</span></div>
         <a href="/" class="btn btn-outline">← Kembali</a>
       </div>
       <div class="card" style="margin-bottom:14px;">
@@ -3014,7 +2910,7 @@ def user_messages():
           <div style="align-self:{{ 'flex-end' if m.sender_role == 'USER' else 'flex-start' }};max-width:85%;background:{{ 'rgba(37,99,235,.22)' if m.sender_role == 'USER' else 'rgba(15,23,42,.8)' }};border:1px solid rgba(125,211,252,.2);padding:11px 13px;border-radius:13px;">
             <b style="font-size:.78rem;color:{{ '#7dd3fc' if m.sender_role == 'USER' else '#6ee7b7' }};">{{ 'Kamu' if m.sender_role == 'USER' else 'Admin / Owner' }}</b>
             {% if m.body %}<div style="white-space:pre-wrap;overflow-wrap:anywhere;margin-top:5px;">{{ m.body }}</div>{% endif %}
-            {% if m.file_name %}<div style="margin-top:8px;"><a class="btn btn-outline" style="padding:5px 9px;font-size:.78rem;" href="/message-file/{{ m.id }}">📎 {{ m.file_name }} — Unduh</a></div>{% endif %}
+            {% if m.file_name %}<div style="margin-top:8px;"><a class="btn btn-outline" style="padding:5px 9px;font-size:.78rem;" href="/message-file/{{ m.id }}">{{ m.file_name }} — Unduh</a></div>{% endif %}
             <small style="display:block;color:var(--text-muted);margin-top:7px;">{{ m.created_at }}</small>
           </div>
           {% else %}<div style="text-align:center;color:var(--text-muted);padding:30px;">Belum ada pesan. Kamu bisa mengirim pesan ke admin melalui kolom di bawah.</div>{% endfor %}
@@ -3073,8 +2969,8 @@ def admin_send_message():
         cur.close(); conn.close(); flash("Pengguna tidak ditemukan."); return redirect(url_for('admin_panel'))
     cur.execute("INSERT INTO support_messages (user_id, sender_role, body, file_name, file_data, file_mime, created_at) VALUES (%s, 'ADMIN', %s, %s, %s, %s, %s)",
                 (user_id, body, file_name, file_data, file_mime, now))
-    cur.execute("INSERT INTO order_notifications (user_id, invoice, variant_name, qty, notif_type, message, created_at) VALUES (%s, 'ADMIN-MSG', 'Pesan Admin', 1, 'ADMIN_MESSAGE', %s, %s)",
-                (user_id, f"Admin mengirim pesan baru. Buka menu Pesan Admin untuk melihatnya.", now))
+    cur.execute("INSERT INTO order_notifications (user_id, invoice, variant_name, qty, notif_type, message, created_at) VALUES (%s, 'ADMIN-MSG', 'Chat Admin', 1, 'ADMIN_MESSAGE', %s, %s)",
+                (user_id, f"Admin mengirim pesan baru. Buka menu Chat Admin untuk melihatnya.", now))
     conn.commit(); cur.close(); conn.close()
     flash(f"Pesan berhasil dikirim ke @{target['username']}.")
     return redirect(url_for('admin_panel'))
@@ -3142,7 +3038,6 @@ def admin_panel():
         </div>
         <div class="admin-menu-list" id="adminMenuList">
             <button type="button" class="admin-menu-btn is-key active" data-target="panel-orders" id="tabBtnOrders"><span class="menu-icon">🧾</span>Verifikasi Pesanan ({{ total_orders }})</button>
-            <button type="button" class="admin-menu-btn" data-target="panel-cs" id="tabBtnCs"><span class="menu-icon">💬</span>Kontak CS / Chat ({{ cs_tickets|length }})</button>
             <button type="button" class="admin-menu-btn" data-target="panel-messages" id="tabBtnMessages"><span class="menu-icon">📨</span>Pesan Pengguna ({{ unread_user_messages }} baru)</button>
             <button type="button" class="admin-menu-btn" data-target="panel-refund" id="tabBtnRefund"><span class="menu-icon">💳</span>Reffund saldo ({{ refunds|length }})</button>
             <button type="button" class="admin-menu-btn" data-target="panel-reset-pw" id="tabBtnResetPw"><span class="menu-icon">🔑</span>Reset Password ({{ reset_requests|length }})</button>
@@ -3187,32 +3082,6 @@ def admin_panel():
                         </tr>
                         {% else %}
                         <tr><td colspan="7" style="text-align:center; padding:22px; color:var(--text-muted);">Belum ada pesanan masuk.</td></tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
-            </div>
-        </div>
-
-        <div id="panel-cs" class="admin-section-panel">
-            <div class="table-wrap" style="margin-bottom:0;">
-                <table>
-                    <thead><tr><th>Pengguna</th><th>Invoice</th><th>Alasan</th><th>Balasan Admin</th><th>Status</th></tr></thead>
-                    <tbody id="adminCsBody">
-                        {% for t in cs_tickets %}
-                        <tr>
-                            <td><b>{{ t.username }}</b><br><small style="color:var(--text-muted);">{{ t.created_at }}</small></td>
-                            <td><b>{{ t.invoice }}</b></td>
-                            <td>{{ t.reason }}</td>
-                            <td style="min-width:240px;">
-                                <form action="/admin/cs/reply/{{ t.id }}" method="POST" style="display:flex; gap:6px;">
-                                    <input type="text" name="admin_reply" value="{{ t.admin_reply or '' }}" placeholder="Tulis balasan..." required style="padding:6px 9px; font-size:0.8rem;">
-                                    <button type="submit" class="btn admin-btn-key" style="padding:5px 10px; font-size:0.76rem;">Balas</button>
-                                </form>
-                            </td>
-                            <td><span class="status-pill st-{{ t.status }}">{{ t.status }}</span></td>
-                        </tr>
-                        {% else %}
-                        <tr><td colspan="5" style="text-align:center; padding:22px; color:var(--text-muted);">Belum ada pesan CS.</td></tr>
                         {% endfor %}
                     </tbody>
                 </table>
@@ -3665,7 +3534,7 @@ def admin_panel():
                     const tabEm = document.getElementById('tabBtnUserEmail');
                     const tabWv = document.getElementById('tabBtnWebViews');
                     if (tabOrd) tabOrd.textContent = `Verifikasi Pesanan (${data.total_orders ?? 0})`;
-                    if (tabCs) tabCs.textContent = `Kontak CS / Chat (${(data.cs_tickets || []).length})`;
+                    if (tabCs) tabCs.textContent = '';
                     if (tabRf) tabRf.textContent = `Reffund saldo (${(data.refunds || []).length})`;
                     if (tabRpw) tabRpw.textContent = `Reset Password (${(data.reset_requests || []).length})`;
                     if (tabPw) tabPw.textContent = `Log Password (${(data.pw_logs || []).length})`;
