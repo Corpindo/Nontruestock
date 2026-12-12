@@ -1408,100 +1408,156 @@ def index():
     cur.close()
     conn.close()
 
-    html = '''
-    <div class="hero">
-        <div class="hero-header">
-            <h1>NONTRUE LOG DATA AKUN ROBLOX.<br>Cepat, Aman &amp; Otomatis</h1>
-            <p>Pilih varian stok file (.txt), scan QRIS &amp; kirim bukti pembayaran untuk mengunci stok dan masuk antrean PENDING, lalu unduh file TXT otomatis setelah di-ACC admin.</p>
-            <div class="hero-steps">
-                <div class="step-pill">01. Pilih Varian &amp; Scan QRIS</div>
-                <div class="step-pill">02. Kirim Bukti &amp; Lock Stok (PENDING)</div>
-                <div class="step-pill">03. ACC Admin &amp; Unduh File TXT</div>
-            </div>
-        </div>
+    html = """
+    <style>
+        .home-redesign { display:flex; flex-direction:column; gap:18px; }
+        .home-redesign .hero {
+            position:relative; overflow:hidden; padding:clamp(20px, 4vw, 34px);
+            border-radius:22px; margin-bottom:0;
+            background:linear-gradient(135deg,#071630 0%,#102a5c 58%,#063b78 100%);
+        }
+        .home-redesign .hero:after {
+            content:""; position:absolute; width:260px; height:260px; right:-95px; top:-105px;
+            border-radius:50%; border:1px solid rgba(56,189,248,.18);
+            box-shadow:0 0 0 28px rgba(56,189,248,.035),0 0 0 58px rgba(56,189,248,.025);
+            pointer-events:none;
+        }
+        .home-redesign .hero-header, .home-redesign .hero-boxes-3,
+        .home-redesign .sla-banner, .home-redesign .sys-tags { position:relative; z-index:1; }
+        .home-redesign .hero h1 { font-size:clamp(1.45rem,3.5vw,2rem); }
+        .home-redesign .hero p { max-width:760px; line-height:1.65; }
+        .home-redesign .hero-steps { gap:8px; }
+        .home-redesign .step-pill { font-size:.76rem; }
+        .home-redesign .hero-boxes-3 { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; margin-top:22px; }
+        .home-redesign .dupe-box { min-width:0; }
+        .home-redesign .sla-banner { line-height:1.55; }
+        .home-redesign .sys-tags { display:flex; flex-wrap:wrap; gap:8px; }
+        .home-redesign .sys-tag { max-width:100%; }
+        .home-redesign .product-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; }
+        .home-redesign .product-card {
+            display:flex; flex-direction:column; justify-content:space-between; gap:18px;
+            min-width:0; padding:20px; border:1px solid rgba(56,189,248,.2);
+            background:linear-gradient(145deg,rgba(12,35,73,.96),rgba(5,19,43,.98));
+            border-radius:18px;
+        }
+        .home-redesign .product-card h2 { margin-top:10px; }
+        .home-redesign .product-card .price-tag { margin-top:14px; }
+        .home-redesign .product-card .stock-box { margin-top:12px; }
+        .home-redesign .product-card form { margin-top:auto; }
+        .home-redesign .product-card .form-group { margin-bottom:12px; }
+        .home-redesign .info-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; }
+        .home-redesign .info-card { min-width:0; }
+        .home-redesign .info-list { padding-left:19px; }
+        .home-redesign .info-list li { line-height:1.6; margin-bottom:12px; }
+        @media (max-width:700px) {
+            .home-redesign { gap:14px; }
+            .home-redesign .hero { padding:21px 18px; border-radius:17px; }
+            .home-redesign .hero-boxes-3 { grid-template-columns:1fr; gap:10px; margin-top:16px; }
+            .home-redesign .dupe-box { padding:14px 15px; }
+            .home-redesign .product-grid, .home-redesign .info-grid { grid-template-columns:1fr; gap:12px; }
+            .home-redesign .product-card { padding:17px; }
+            .home-redesign .hero-steps { display:grid; grid-template-columns:1fr; }
+            .home-redesign .step-pill { width:100%; }
+            .home-redesign .sys-tags { flex-direction:column; }
+            .home-redesign .sys-tag { width:100%; }
+        }
+    </style>
 
-        <div class="hero-boxes-3">
-            <div class="dupe-box">
-                <div style="font-size:0.78rem; color:#93c5fd; font-weight:800;">ANTI DUPE FILE</div>
-                <div style="font-size:1.08rem; font-weight:800; margin-top:4px;">Tidak akan dupe file dengan pembeli lain</div>
-                <div style="font-size:0.84rem; color:#e2e8f0; margin-top:6px;">File stok dikunci saat bukti pembayaran dikirim dan dihapus dari stok tersedia setelah di-ACC.</div>
-            </div>
-            <div class="dupe-box">
-                <div style="font-size:0.78rem; color:#93c5fd; font-weight:800;">AKSES AKUN</div>
-                <div style="font-size:1.08rem; font-weight:800; margin-top:4px;">login / daftar untuk checkout</div>
-                <div style="font-size:0.84rem; color:#e2e8f0; margin-top:6px;">Masuk atau daftar akun terlebih dahulu sebelum melakukan pembelian stok dan mengunduh file.</div>
-            </div>
-            <div class="dupe-box">
-                <div style="font-size:0.78rem; color:#93c5fd; font-weight:800;">GARANSI LAYANAN</div>
-                <div style="margin-top:4px; line-height:1.45;">
-                    <strong class="refund-lead">reffund saldo?</strong>
-                    <span class="refund-desc">jika ada kendala atau masalah setelah membeli ressult, maka akan di reffund 100% oleh admin.</span>
+    <div class="home-redesign">
+        <section class="hero">
+            <div class="hero-header">
+                <h1>NONTRUE LOG DATA AKUN ROBLOX.<br>Cepat, Aman &amp; Otomatis</h1>
+                <p>Pilih varian stok file (.txt), scan QRIS &amp; kirim bukti pembayaran untuk mengunci stok dan masuk antrean PENDING, lalu unduh file TXT otomatis setelah di-ACC admin.</p>
+                <div class="hero-steps">
+                    <div class="step-pill">01. Pilih Varian &amp; Scan QRIS</div>
+                    <div class="step-pill">02. Kirim Bukti &amp; Lock Stok (PENDING)</div>
+                    <div class="step-pill">03. ACC Admin &amp; Unduh File TXT</div>
                 </div>
             </div>
-        </div>
 
-        <div class="sla-banner">
-            Jika pembayaran tidak disetujui dalam 1x24 jam, uang akan sepenuhnya dikembalikan. Hubungi admin melalui menu Chat Admin atau ajukan refund saldo jika diperlukan.
-        </div>
-
-        <div class="sys-tags">
-            <div class="sys-tag">DATA RESS NONTRUE FORMAT TEXT PER LINE</div>
-            <div class="sys-tag">OTOMATIS TERKIRIM SETELAH DI ACC DAN DI PERIKSA ADMIN</div>
-        </div>
-    </div>
-
-    <div class="grid-3">
-        {% for key, item in variants.items() %}
-        <div class="card">
-            <div>
-                <span class="badge">{{ item.badge }}</span>
-                <h2 style="font-size:1.28rem; font-weight:800; color:var(--navy);">{{ item.name }}</h2>
-                <p style="font-size:0.87rem; color:var(--text-muted); margin-top:6px;">{{ item.desc }}</p>
-                <div class="price-tag">{{ item.price | rp }}</div>
-                <div style="font-size:0.8rem; font-weight:700; color:var(--cyan);">{{ item.lines }}</div>
-                <div class="stock-box">
-                    <span>Stok Tersedia:</span>
-                    <span class="stock-num">{{ stocks[key] }} File</span>
+            <div class="hero-boxes-3">
+                <div class="dupe-box">
+                    <div style="font-size:0.78rem; color:#93c5fd; font-weight:800;">ANTI DUPE FILE</div>
+                    <div style="font-size:1.08rem; font-weight:800; margin-top:4px;">Tidak akan dupe file dengan pembeli lain</div>
+                    <div style="font-size:0.84rem; color:#e2e8f0; margin-top:6px;">File stok dikunci saat bukti pembayaran dikirim dan dihapus dari stok tersedia setelah di-ACC.</div>
+                </div>
+                <div class="dupe-box">
+                    <div style="font-size:0.78rem; color:#93c5fd; font-weight:800;">AKSES AKUN</div>
+                    <div style="font-size:1.08rem; font-weight:800; margin-top:4px;">login / daftar untuk checkout</div>
+                    <div style="font-size:0.84rem; color:#e2e8f0; margin-top:6px;">Masuk atau daftar akun terlebih dahulu sebelum melakukan pembelian stok dan mengunduh file.</div>
+                </div>
+                <div class="dupe-box">
+                    <div style="font-size:0.78rem; color:#93c5fd; font-weight:800;">GARANSI LAYANAN</div>
+                    <div style="margin-top:4px; line-height:1.45;">
+                        <strong class="refund-lead">reffund saldo?</strong>
+                        <span class="refund-desc">jika ada kendala atau masalah setelah membeli ressult, maka akan di reffund 100% oleh admin.</span>
+                    </div>
                 </div>
             </div>
 
-            <form action="/checkout" method="POST">
-                <input type="hidden" name="variant" value="{{ key }}">
-                <div class="form-group">
-                    <label>Jumlah Beli (File .txt)</label>
-                    <input type="number" name="qty" min="1" max="{{ stocks[key] if stocks[key] > 0 else 1 }}" value="1" required {% if stocks[key] == 0 %}disabled{% endif %}>
-                </div>
-                {% if stocks[key] > 0 %}
-                    <button type="submit" class="btn btn-primary" style="width:100%; justify-content:center; padding:11px;">Beli Sekarang →</button>
-                {% else %}
-                    <button type="button" class="btn" style="width:100%; justify-content:center; background:rgba(15, 23, 42, 0.7); color:#94a3b8; cursor:not-allowed;" disabled>Stok Habis</button>
-                {% endif %}
-            </form>
-        </div>
-        {% endfor %}
-    </div>
+            <div class="sla-banner">
+                Jika pembayaran tidak disetujui dalam 1x24 jam, uang akan sepenuhnya dikembalikan. Hubungi admin melalui menu Chat Admin atau ajukan refund saldo jika diperlukan.
+            </div>
 
-    <div class="grid-2">
-        <div class="card" style="justify-content:flex-start;">
-            <span class="badge">PANDUAN SINGKAT</span>
-            <h3 style="font-size:1.2rem; font-weight:800; color:var(--navy);">Penjelasan Umum Ress Nontrue</h3>
-            <ul class="info-list">
-                <li><b>Apa itu Data Ress Nontrue?</b>Kumpulan log data akun Roblox yang disusun rapi dalam format teks per baris di dalam file <code>.txt</code> sesuai paket variannya.</li>
-                <li><b>Lock Stok Setelah Bukti Dikirim</b>Saat kamu scan QRIS dan mengirim bukti bayar, invoice dibuat dan stok langsung dikunci otomatis ke status <code>PENDING</code> agar tidak terserobot pembeli lain.</li>
-                <li><b>1 File Pesanan = 1 File .txt</b>Jika pesan 5 file, kamu akan menerima 5 file <code>.txt</code> terpisah (masing-masing sesuai isi file paketnya).</li>
-            </ul>
-        </div>
-        <div class="card" style="justify-content:flex-start;">
-            <span class="badge">KEAMANAN TRANSAKSI</span>
-            <h3 style="font-size:1.2rem; font-weight:800; color:var(--navy);">Verified Payment &amp; Bug report</h3>
-            <ul class="info-list">
-                <li><b>Wajib ACC Admin Terlebih Dahulu</b>Admin akan mengecek kesesuaian nominal dan bukti transfer sebelum membuka akses unduhan file.</li>
-                <li><b>File TXT Per Item (PSN-Kode-1.txt, dst.)</b>Begitu di-ACC, setiap file yang kamu pesan siap diunduh satu per satu maupun sekaligus.</li>
-                <li><b>Bug report &amp; Chat Admin</b>Jika menemukan bug atau kendala, buka menu <a href="/bug-report" style="color:#38bdf8; font-weight:700;">Bug report</a> atau <a href="/messages" style="color:#38bdf8; font-weight:700;">Chat Admin</a>.</li>
-            </ul>
-        </div>
+            <div class="sys-tags">
+                <div class="sys-tag">DATA RESS NONTRUE FORMAT TEXT PER LINE</div>
+                <div class="sys-tag">OTOMATIS TERKIRIM SETELAH DI ACC DAN DI PERIKSA ADMIN</div>
+            </div>
+        </section>
+
+        <section class="product-grid">
+            {% for key, item in variants.items() %}
+            <div class="product-card">
+                <div>
+                    <span class="badge">{{ item.badge }}</span>
+                    <h2 style="font-size:1.28rem; font-weight:800; color:var(--navy);">{{ item.name }}</h2>
+                    <p style="font-size:0.87rem; color:var(--text-muted); margin-top:6px;">{{ item.desc }}</p>
+                    <div class="price-tag">{{ item.price | rp }}</div>
+                    <div style="font-size:0.8rem; font-weight:700; color:var(--cyan);">{{ item.lines }}</div>
+                    <div class="stock-box">
+                        <span>Stok Tersedia:</span>
+                        <span class="stock-num">{{ stocks[key] }} File</span>
+                    </div>
+                </div>
+
+                <form action="/checkout" method="POST">
+                    <input type="hidden" name="variant" value="{{ key }}">
+                    <div class="form-group">
+                        <label>Jumlah Beli (File .txt)</label>
+                        <input type="number" name="qty" min="1" max="{{ stocks[key] if stocks[key] > 0 else 1 }}" value="1" required {% if stocks[key] == 0 %}disabled{% endif %}>
+                    </div>
+                    {% if stocks[key] > 0 %}
+                        <button type="submit" class="btn btn-primary" style="width:100%; justify-content:center; padding:12px;">Beli Sekarang →</button>
+                    {% else %}
+                        <button type="button" class="btn" style="width:100%; justify-content:center; background:rgba(15, 23, 42, 0.7); color:#94a3b8; cursor:not-allowed;" disabled>Stok Habis</button>
+                    {% endif %}
+                </form>
+            </div>
+            {% endfor %}
+        </section>
+
+        <section class="info-grid">
+            <div class="card info-card" style="justify-content:flex-start;">
+                <span class="badge">PANDUAN SINGKAT</span>
+                <h3 style="font-size:1.2rem; font-weight:800; color:var(--navy);">Penjelasan Umum Ress Nontrue</h3>
+                <ul class="info-list">
+                    <li><b>Apa itu Data Ress Nontrue?</b>Kumpulan log data akun Roblox yang disusun rapi dalam format teks per baris di dalam file <code>.txt</code> sesuai paket variannya.</li>
+                    <li><b>Lock Stok Setelah Bukti Dikirim</b>Saat kamu scan QRIS dan mengirim bukti bayar, invoice dibuat dan stok langsung dikunci otomatis ke status <code>PENDING</code> agar tidak terserobot pembeli lain.</li>
+                    <li><b>1 File Pesanan = 1 File .txt</b>Jika pesan 5 file, kamu akan menerima 5 file <code>.txt</code> terpisah (masing-masing sesuai isi file paketnya).</li>
+                </ul>
+            </div>
+            <div class="card info-card" style="justify-content:flex-start;">
+                <span class="badge">KEAMANAN TRANSAKSI</span>
+                <h3 style="font-size:1.2rem; font-weight:800; color:var(--navy);">Verified Payment &amp; Bug report</h3>
+                <ul class="info-list">
+                    <li><b>Wajib ACC Admin Terlebih Dahulu</b>Admin akan mengecek kesesuaian nominal dan bukti transfer sebelum membuka akses unduhan file.</li>
+                    <li><b>File TXT Per Item (PSN-Kode-1.txt, dst.)</b>Begitu di-ACC, setiap file yang kamu pesan siap diunduh satu per satu maupun sekaligus.</li>
+                    <li><b>Bug report &amp; Chat Admin</b>Jika menemukan bug atau kendala, buka menu <a href="/bug-report" style="color:#38bdf8; font-weight:700;">Bug report</a> atau <a href="/messages" style="color:#38bdf8; font-weight:700;">Chat Admin</a>.</li>
+                </ul>
+            </div>
+        </section>
     </div>
-    '''
+    """
     return render_page(html, variants=variants, stocks=stocks)
 
 @app.route('/tutorial-method')
